@@ -2,6 +2,10 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## 1.1.1 (2026-11-29)
+
+- Zoomed out below 25 %, where a single cell is too small to aim at, clicks no longer place, break or use blocks, and no cell is highlighted under the cursor.
+
 ## 1.1 – Text update (2026-11-22)
 
 - Labels: `T` writes a one-line note in the cell under the cursor, or edits the label there. Holding the left mouse button still for 1.5 s does the same without the keyboard. Labels scale with the zoom, hide when zoomed out below 50 %, are saved with the world and can be undone.
