@@ -22,6 +22,7 @@ Editing
 - `R` rotates the held block. Holding the left mouse button and dragging also rotates it toward the drag direction.
 - Left-clicking a lever toggles it (and presses a button or cycles a delayer's delay).
 - Keyboard aliases at the cursor: Space clicks like the left button, Delete like the right one. Each press is one click, the moment the key goes down; holding the key does nothing more, so the mouse stays free to move and click.
+- Zoomed out below 25%, where a single cell is too small to aim at, the cursor highlights no cell and clicks neither place, break nor use blocks, so a stray click cannot change the circuit. Panning and zooming still work.
 
 Labels
 

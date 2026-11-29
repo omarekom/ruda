@@ -1,6 +1,6 @@
 import { Direction, isRotatable, type Command } from '@ruda/core';
 import { heldBlock, selectedType, type HotbarState } from '../game/hotbar';
-import type { Camera } from '../renderer/camera';
+import { MIN_EDIT_CELL_SIZE, type Camera } from '../renderer/camera';
 import type { Overlay } from '../renderer/renderer';
 
 const LEFT = 0;
@@ -95,10 +95,16 @@ export class PointerInput {
     return this.cursor;
   }
 
+  /** The cell the cursor aims at, unless the view is zoomed out too far to aim. */
+  private focusedCell(): [number, number] | undefined {
+    if (!this.cursor || this.camera.cellSize < MIN_EDIT_CELL_SIZE) return undefined;
+    return this.camera.cellAt(...this.cursor);
+  }
+
   overlay(): Overlay {
     const ghost = this.placing && { ...this.placing, block: heldBlock(this.hotbar) };
     return {
-      hover: this.cursor && this.camera.cellAt(...this.cursor),
+      hover: this.focusedCell(),
       ghost,
       hold: this.holdShown(),
     };
@@ -145,8 +151,9 @@ export class PointerInput {
    * shows the ghost of the held block, which is placed on `endPrimary`.
    */
   private beginPrimary(): void {
-    if (!this.cursor) return;
-    const [x, y] = this.camera.cellAt(...this.cursor);
+    const cell = this.focusedCell();
+    if (!cell) return;
+    const [x, y] = cell;
     if (this.actions.isInteractiveAt(x, y)) this.actions.execute({ kind: 'interact', x, y });
     else this.placing = { x, y };
   }
@@ -154,6 +161,11 @@ export class PointerInput {
   /** Places the block whose ghost `beginPrimary` showed. */
   private endPrimary(): void {
     if (!this.placing) return;
+    if (!this.focusedCell()) {
+      // Zoomed out too far while the button was down: the ghost is dropped, not placed.
+      this.placing = undefined;
+      return;
+    }
     this.actions.execute({ kind: 'place', ...this.placing, block: heldBlock(this.hotbar) });
     this.placing = undefined;
   }
@@ -167,7 +179,7 @@ export class PointerInput {
 
   /** The secondary action at the cursor: breaks what is there. */
   secondary(): void {
-    if (this.cursor) this.actions.destroyAt(...this.cursor);
+    if (this.cursor && this.focusedCell()) this.actions.destroyAt(...this.cursor);
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
