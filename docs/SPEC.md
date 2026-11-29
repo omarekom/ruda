@@ -198,3 +198,4 @@ Ideas, not committed:
 - Advanced wire placement, e.g. laying parallel wires at once in debug mode?
 - 'holes'/portals in debug mode lets player connect a wire to the grid anywehre on the field, by specifying id [a-zA-Z0-9 and -_]
 - campaign mode; learning basics of CPU architecture
+- sounds do not work that well in Firefox
