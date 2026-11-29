@@ -2,6 +2,14 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## 1.2 – Sound update (2026-11-29)
+
+- Sounds: placing and breaking blocks, levers, buttons, delayers and labels, plus pistons, torches and buttons popping back up in running circuits. Only what is on screen sounds, circuits fade out when zoomed out, and busy circuits are held back so they don't turn into noise. Menu buttons click.
+- Sound volume in the pause menu and a mute button next to the light/dark switch, remembered in the browser.
+- The pause menu no longer has Save and Worlds… buttons: save with Ctrl+S, and reach Worlds… from the start screen.
+- Controls… is only in the pause menu, no longer on the start screen.
+- The start screen says "Now with sound!".
+
 ## 1.1.1 (2026-11-29)
 
 - Zoomed out below 25 %, where a single cell is too small to aim at, clicks no longer place, break or use blocks, and no cell is highlighted under the cursor.

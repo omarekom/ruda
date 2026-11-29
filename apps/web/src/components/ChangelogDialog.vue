@@ -33,12 +33,36 @@ const SPEECH_BUBBLE: PixelArtImage = {
   ],
 };
 
+/** A loudspeaker with sound waves, for the sounds of 1.2. */
+const SPEAKER: PixelArtImage = {
+  palette: { '#': '#1a1a1a', l: '#bcbcbc', m: '#8c8c8c', d: '#5c5c5c', w: '#f4f4f4' },
+  rows: [
+    '................',
+    '........##......',
+    '.......#l#...w..',
+    '......#lm#....w.',
+    '.....#lmm#.w...w',
+    '######mmm#..w..w',
+    '#lllllmmm#..w..w',
+    '#lmmmmmmm#..w..w',
+    '#mmmmmmmm#..w..w',
+    '#dddddmmd#..w..w',
+    '######mdd#..w..w',
+    '.....#ddd#.w...w',
+    '......#dd#....w.',
+    '.......#d#...w..',
+    '........##......',
+    '................',
+  ],
+};
+
 const ICON_SIZE = 64;
 
 /** Every minor version gets an icon for its main feature; 1.0 shows the power block. */
 const VERSION_ICONS: Readonly<Record<string, VersionIcon>> = {
   v1_0: { block: createBlock('power_block') },
   v1_1: { art: SPEECH_BUBBLE },
+  v1_2: { art: SPEAKER },
 };
 
 const emit = defineEmits<{ done: [] }>();
