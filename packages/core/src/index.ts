@@ -3,6 +3,7 @@ export {
   BUTTON_TICKS,
   createBlock,
   isInteractive,
+  isPushable,
   isRotatable,
   MAX_DELAY,
   MIN_DELAY,
@@ -29,7 +30,7 @@ export {
 export { History, HISTORY_LIMIT } from './history';
 export { isValidLabel, MAX_LABEL_LENGTH } from './labels';
 export { MAX_PUSH, type BlockMove } from './pistons';
-export { Simulation } from './simulation';
+export { Simulation, type BlockChange } from './simulation';
 export {
   CHUNK_SIZE,
   World,

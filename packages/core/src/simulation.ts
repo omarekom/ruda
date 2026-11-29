@@ -30,6 +30,14 @@ import { isValidLabel } from './labels';
 import { isPlaceable, pistonPartner, planPiston, type BlockMove, type PistonPlan } from './pistons';
 import { World, type ReadonlyWorld } from './world';
 
+/** A block that changed its state during a tick, e.g. a torch going out or a piston extending. */
+export interface BlockChange {
+  readonly x: number;
+  readonly y: number;
+  readonly before: Block;
+  readonly after: Block;
+}
+
 /**
  * Owns a world and advances it in discrete ticks. Commands are applied between ticks and
  * zero-delay parts settle immediately; blocks with a delay (torch, delayer, button) change
@@ -40,6 +48,7 @@ export class Simulation {
   private readonly networks: Networks;
   private readonly pending = new Set<number>();
   private moves: BlockMove[] = [];
+  private changes: BlockChange[] = [];
   private ticks = 0;
 
   constructor(world: World = new World()) {
@@ -64,6 +73,14 @@ export class Simulation {
   /** Blocks moved by pistons during the most recent tick. */
   get recentMoves(): readonly BlockMove[] {
     return this.moves;
+  }
+
+  /**
+   * Blocks whose state changed during the most recent tick, pistons included (in their own
+   * cell, before any push). Transient, like `recentMoves`; meant for sounds and effects.
+   */
+  get recentChanges(): readonly BlockChange[] {
+    return this.changes;
   }
 
   /** True when further ticks would change nothing. */
@@ -149,7 +166,7 @@ export class Simulation {
 
   private tick(): void {
     // Every block reads the settled state of the previous tick before anything changes.
-    const changes: [number, number, Block, Block][] = [];
+    const changes: BlockChange[] = [];
     const plans: PistonPlan[] = [];
     const blocked: number[] = [];
     for (const key of this.pending) {
@@ -162,7 +179,7 @@ export class Simulation {
         if (plan) plans.push(plan);
         else blocked.push(key);
       } else {
-        changes.push([x, y, block, next]);
+        changes.push({ x, y, before: block, after: next });
       }
     }
     this.pending.clear();
@@ -170,14 +187,19 @@ export class Simulation {
     this.applyStateChanges(changes);
     // A block that would change again with unchanged inputs (a delay line still shifting,
     // a button counting down) stays scheduled.
-    for (const [x, y, , after] of changes) {
+    for (const { x, y, after } of changes) {
       const next = tickBlock(after, (side) => this.receivesPower(x, y, side));
       if (next && !sameBlock(after, next)) this.pending.add(cellKey(x, y));
     }
 
     this.moves = [];
+    this.changes = changes;
     const unblocked = withoutConflicts(plans);
-    for (const plan of unblocked) this.applyPlan(plan);
+    for (const plan of unblocked) {
+      const before = this.world.get(plan.x, plan.y);
+      if (before) changes.push({ x: plan.x, y: plan.y, before, after: plan.piston });
+      this.applyPlan(plan);
+    }
     for (const plan of plans) {
       if (!unblocked.includes(plan)) blocked.push(cellKey(plan.x, plan.y));
     }
@@ -194,9 +216,9 @@ export class Simulation {
     this.moves = this.moves.filter((move) => !cells.includes(cellKey(move.toX, move.toY)));
   }
 
-  private applyStateChanges(changes: readonly [number, number, Block, Block][]): void {
+  private applyStateChanges(changes: readonly BlockChange[]): void {
     const touched = new Set<Network>();
-    for (const [x, y, before, after] of changes) {
+    for (const { x, y, before, after } of changes) {
       this.world.set(x, y, after);
       for (const side of DIRECTIONS) {
         if (emitsPower(before, side) === emitsPower(after, side)) continue;
