@@ -6,11 +6,17 @@ export interface Preferences {
   readonly theme: Theme | undefined;
   /** The world the player had open last. */
   readonly lastWorld: string | undefined;
+  /** Sound volume from 0 to 1, when the player changed it. */
+  readonly volume: number | undefined;
+  /** Whether the player muted the sound. */
+  readonly muted: boolean;
 }
 
 const KEYS: { readonly [K in keyof Preferences]: string } = {
   theme: 'ruda.theme',
   lastWorld: 'ruda.lastWorld',
+  volume: 'ruda.volume',
+  muted: 'ruda.muted',
 };
 
 const THEMES: readonly string[] = ['light', 'dark'] satisfies Theme[];
@@ -35,21 +41,28 @@ function read(storage: Storage | undefined, key: string): string | undefined {
 /** Reads the preferences; anything missing or unrecognised falls back to the default. */
 export function readPreferences(storage = browserStorage()): Preferences {
   const theme = read(storage, KEYS.theme);
+  const volumeText = read(storage, KEYS.volume);
+  const volume = volumeText === undefined || volumeText === '' ? NaN : Number(volumeText);
   return {
     theme: theme !== undefined && THEMES.includes(theme) ? (theme as Theme) : undefined,
     lastWorld: read(storage, KEYS.lastWorld),
+    volume: volume >= 0 && volume <= 1 ? volume : undefined,
+    muted: read(storage, KEYS.muted) === 'true',
   };
 }
 
-/** Stores one preference; `undefined` removes it. Failures are ignored: these are conveniences. */
+/**
+ * Stores one preference; `undefined` (and `false`, the default of a flag) removes it. Failures
+ * are ignored: these are conveniences.
+ */
 export function writePreference<K extends keyof Preferences>(
   key: K,
   value: Preferences[K],
   storage = browserStorage(),
 ): void {
   try {
-    if (value === undefined) storage?.removeItem(KEYS[key]);
-    else storage?.setItem(KEYS[key], value);
+    if (value === undefined || value === false) storage?.removeItem(KEYS[key]);
+    else storage?.setItem(KEYS[key], String(value));
   } catch {
     // Storage full or blocked: the app simply won't remember this.
   }

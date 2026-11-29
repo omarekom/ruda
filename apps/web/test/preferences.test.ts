@@ -24,10 +24,12 @@ class MemoryStorage implements Storage {
 }
 
 describe('preferences', () => {
-  it('defaults to following the system and no last world', () => {
+  it('defaults to following the system, no last world and sound on', () => {
     expect(readPreferences(new MemoryStorage())).toEqual({
       theme: undefined,
       lastWorld: undefined,
+      volume: undefined,
+      muted: false,
     });
   });
 
@@ -35,7 +37,16 @@ describe('preferences', () => {
     const storage = new MemoryStorage();
     writePreference('theme', 'dark', storage);
     writePreference('lastWorld', 'w1', storage);
-    expect(readPreferences(storage)).toEqual({ theme: 'dark', lastWorld: 'w1' });
+    writePreference('volume', 0.4, storage);
+    writePreference('muted', true, storage);
+    expect(readPreferences(storage)).toEqual({
+      theme: 'dark',
+      lastWorld: 'w1',
+      volume: 0.4,
+      muted: true,
+    });
+    writePreference('muted', false, storage);
+    expect(storage.getItem('ruda.muted')).toBeNull();
     writePreference('lastWorld', undefined, storage);
     expect(readPreferences(storage).lastWorld).toBeUndefined();
   });
@@ -44,6 +55,16 @@ describe('preferences', () => {
     const storage = new MemoryStorage();
     storage.setItem('ruda.theme', 'auto');
     expect(readPreferences(storage).theme).toBeUndefined();
+  });
+
+  it('ignores a volume out of range or not a number', () => {
+    const storage = new MemoryStorage();
+    for (const value of ['1.5', '-0.1', 'loud', '']) {
+      storage.setItem('ruda.volume', value);
+      expect(readPreferences(storage).volume).toBeUndefined();
+    }
+    storage.setItem('ruda.volume', '0');
+    expect(readPreferences(storage).volume).toBe(0);
   });
 
   it('works without storage', () => {

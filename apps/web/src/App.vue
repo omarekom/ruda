@@ -192,10 +192,6 @@ function show(stored: StoredWorld, { world, created }: LoadedWorld, restored: bo
       v-if="opened"
       :store="store"
       :world="opened"
-      @close="
-        opened = undefined;
-        screen = 'worlds';
-      "
       @start-screen="
         opened = undefined;
         screen = 'start';

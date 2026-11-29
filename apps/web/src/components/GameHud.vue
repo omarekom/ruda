@@ -7,7 +7,9 @@ import { focusHoveredButton, isArrowKey, moveFocus } from '../input/focusNavigat
 import GameControls from './GameControls.vue';
 import GameHotbar from './GameHotbar.vue';
 import PixelIcon from './PixelIcon.vue';
+import SoundToggle from './SoundToggle.vue';
 import ThemeToggle from './ThemeToggle.vue';
+import VolumeSlider from './VolumeSlider.vue';
 
 const NAME_SHOWN_MS = 1400;
 const TOAST_SHOWN_MS = 1400;
@@ -21,8 +23,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   menu: [open: boolean];
-  save: [];
-  worlds: [];
   debug: [];
   start: [];
   /** Where the hotbar spans horizontally (left, right in pixels), whenever it changes. */
@@ -51,7 +51,15 @@ function reportHotbarSpan(): void {
 }
 
 function menuButtons(): HTMLElement[] {
-  return [...(menu.value?.querySelectorAll<HTMLElement>('button') ?? [])];
+  return [...(menu.value?.querySelectorAll<HTMLElement>('button, [role="slider"]') ?? [])];
+}
+
+/** On the volume slider, left and right change the volume instead of moving the focus. */
+function isSliderKey(event: KeyboardEvent): boolean {
+  return (
+    document.activeElement?.getAttribute('role') === 'slider' &&
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  );
 }
 
 // The menu takes the keyboard as soon as it opens.
@@ -95,7 +103,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (props.blocked || overlay.value === 'controls') return;
   if (event.key === 'Escape') {
     open(overlay.value === undefined ? 'menu' : undefined);
-  } else if (overlay.value === 'menu' && isArrowKey(event.key)) {
+  } else if (overlay.value === 'menu' && isArrowKey(event.key) && !isSliderKey(event)) {
     event.preventDefault();
     moveFocus(menuButtons(), event.key);
   }
@@ -119,16 +127,12 @@ function toggleDebug(): void {
   open(undefined);
   emit('debug');
 }
-
-function save(): void {
-  open(undefined);
-  emit('save');
-}
 </script>
 
 <template>
   <div class="hud">
     <div class="corner">
+      <SoundToggle />
       <ThemeToggle />
       <button
         type="button"
@@ -173,14 +177,6 @@ function save(): void {
           {{ t('game.menu.resume') }}
         </button>
         <div class="row">
-          <button type="button" class="blocky-button" @click="save">
-            {{ t('game.menu.save') }}
-          </button>
-          <button type="button" class="blocky-button" @click="emit('worlds')">
-            {{ t('game.menu.worlds') }}
-          </button>
-        </div>
-        <div class="row">
           <button type="button" class="blocky-button" @click="open('controls')">
             {{ t('game.menu.controls') }}
           </button>
@@ -188,6 +184,7 @@ function save(): void {
             {{ t(debugOn ? 'game.menu.debugOff' : 'game.menu.debugOn') }}
           </button>
         </div>
+        <VolumeSlider />
         <button type="button" class="blocky-button" @click="emit('start')">
           {{ t('game.menu.startScreen') }}
         </button>

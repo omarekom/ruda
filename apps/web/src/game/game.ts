@@ -5,6 +5,7 @@ import {
   type ReadonlyWorld,
   type Simulation,
 } from '@ruda/core';
+import type { SoundOutput } from '../audio/soundEngine';
 import { KeyboardInput } from '../input/keyboard';
 import { PointerInput } from '../input/pointer';
 import { Camera } from '../renderer/camera';
@@ -13,8 +14,9 @@ import { labelFontPx, labelPlate, MIN_LABEL_CELL_SIZE } from '../renderer/labels
 import { Renderer } from '../renderer/renderer';
 import type { PowerState } from '../renderer/lighting';
 import type { Skin } from '../renderer/skins/skin';
+import { CircuitSounds, commandSound, crowdGain, stereoPan, zoomGain } from './gameSounds';
 import type { HotbarState } from './hotbar';
-import { TickLoop } from './tickLoop';
+import { MAX_SPEED, TickLoop } from './tickLoop';
 
 const PAN_SPEED_PX_PER_S = 700;
 
@@ -44,6 +46,7 @@ export class Game {
   private readonly resizeObserver: ResizeObserver;
   /** Kept for as long as the world is open; saving does not clear it. */
   private readonly history: History;
+  private readonly circuitSounds = new CircuitSounds();
   private inputAttached = false;
   /** The cell of the label being edited, hidden from the canvas while its editor is open. */
   private editingLabel: readonly [number, number] | undefined;
@@ -54,6 +57,7 @@ export class Game {
     private readonly simulation: Simulation,
     skin: Skin,
     private readonly events: GameEvents,
+    private readonly sound: SoundOutput,
   ) {
     this.renderer = new Renderer(canvas, this.camera, skin);
     this.history = new History(simulation);
@@ -79,7 +83,7 @@ export class Game {
       },
     });
     this.loop = new TickLoop(
-      () => this.simulation.step(),
+      () => this.tick(),
       (dt, tickProgress) => this.frame(dt, tickProgress),
     );
     this.resizeObserver = new ResizeObserver(() => this.renderer.resize());
@@ -155,7 +159,7 @@ export class Game {
 
   /** Runs a single tick; meant for stepping through a paused simulation. */
   step(): void {
-    this.simulation.step();
+    this.tick();
   }
 
   /** The cell under the mouse cursor, if it is over the world. */
@@ -216,7 +220,38 @@ export class Game {
   }
 
   private execute(command: Command): boolean {
-    return this.afterEdit(this.history.execute(command));
+    const { x, y } = command;
+    const before = this.simulation.blocks.get(x, y);
+    const applied = this.afterEdit(this.history.execute(command));
+    const cellSound = applied && commandSound(command, before, this.simulation.blocks.get(x, y));
+    if (cellSound) {
+      const [sx] = this.camera.worldToScreen(x + 0.5, y + 0.5);
+      this.sound.play(cellSound.sound, {
+        pitch: cellSound.pitch,
+        pan: stereoPan(sx, this.camera.viewSize[0]),
+      });
+    }
+    return applied;
+  }
+
+  private tick(): void {
+    this.simulation.step();
+    // At max speed a circuit would only buzz, so it stays silent; the player's edits still sound.
+    if (this.loop.speed !== MAX_SPEED) {
+      this.circuitSounds.gather(this.simulation.recentChanges, this.camera.visibleCells());
+    }
+  }
+
+  /** Plays what the circuit in view did during this frame's ticks. */
+  private playCircuitSounds(): void {
+    const gathered = this.circuitSounds.take();
+    const gain = zoomGain(this.camera.cellSize);
+    if (gain === 0) return;
+    const width = this.camera.viewSize[0];
+    for (const { sound, count, x } of gathered) {
+      const [sx] = this.camera.worldToScreen(x, 0);
+      this.sound.play(sound, { gain: gain * crowdGain(count), pan: stereoPan(sx, width) });
+    }
   }
 
   private afterEdit(applied: boolean): boolean {
@@ -234,6 +269,7 @@ export class Game {
     const dx = Math.sign(kx + ex);
     const dy = Math.sign(ky + ey);
     if (dx || dy) this.camera.panBy(dx * distance, dy * distance);
+    this.playCircuitSounds();
     const overlay = { ...this.pointer.overlay(), editingLabel: this.editingLabel };
     this.renderer.drawIfChanged(this.simulation, overlay, tickProgress);
   }

@@ -8,8 +8,8 @@ import { theme, worldSkin } from '../theme';
 import { APP_VERSION } from '../version';
 import AboutDialog from './AboutDialog.vue';
 import ChangelogDialog from './ChangelogDialog.vue';
-import GameControls from './GameControls.vue';
 import LiveWorld from './LiveWorld.vue';
+import SoundToggle from './SoundToggle.vue';
 import ThemeToggle from './ThemeToggle.vue';
 
 const emit = defineEmits<{ play: []; worlds: [] }>();
@@ -23,14 +23,12 @@ const KEYS: readonly KeyRow[] = [
 useKeyHelp(() => KEYS);
 
 const backdrop = lightRing();
-const showControls = ref(false);
 const showAbout = ref(false);
 const showChangelog = ref(false);
 const screen = useTemplateRef<HTMLElement>('screen');
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (showControls.value || showAbout.value || showChangelog.value || !isArrowKey(event.key))
-    return;
+  if (showAbout.value || showChangelog.value || !isArrowKey(event.key)) return;
   event.preventDefault();
   const buttons = screen.value?.querySelectorAll<HTMLElement>(
     '.buttons button, .corner button, .bottom-left button',
@@ -55,13 +53,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
         <button type="button" class="blocky-button" @click="emit('worlds')">
           {{ t('start.worlds') }}
         </button>
-        <button type="button" class="blocky-button" @click="showControls = true">
-          {{ t('start.controls') }}
-        </button>
       </div>
     </div>
-    <!-- After the menu in the page, so Tab reaches Play first and the toggle last. -->
-    <div class="corner"><ThemeToggle /></div>
+    <!-- After the menu in the page, so Tab reaches Play first and the toggles last. -->
+    <div class="corner"><SoundToggle /><ThemeToggle /></div>
     <div class="bottom-left">
       <button type="button" class="slot-button" @click="showAbout = true">
         {{ t('about.open') }}
@@ -77,7 +72,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
     </div>
     <AboutDialog v-if="showAbout" @done="showAbout = false" />
     <ChangelogDialog v-if="showChangelog" @done="showChangelog = false" />
-    <GameControls v-if="showControls" @done="showControls = false" />
   </main>
 </template>
 
@@ -100,6 +94,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   position: absolute;
   top: 14px;
   right: 14px;
+  display: flex;
+  gap: 8px;
 }
 
 .bottom-left {

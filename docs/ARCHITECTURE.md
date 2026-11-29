@@ -95,6 +95,11 @@ pnpm workspaces, TypeScript 6 (strict), Vite, Vue 3, vue-i18n, idb, Fontsource (
 - Lighting is a pass in the renderer: lit lamps, torches, sources and powered wires each add a soft glow (a pre-painted sprite) into a small light buffer at a quarter of the screen resolution, which is then blended once under the blocks (added on dark skins, overlaid on light ones), plus a faint second time over the blocks on dark skins. Light from blocks just off screen is included so glows do not pop at the edges; at very small zoom lighting is skipped.
 - The renderer draws a frame only when it would differ from the last one (camera, ticks, hover, ghost block, piston animation; edits, skin changes and resizes invalidate it), so an idle world costs almost nothing. The canvas is opaque, and solid blocks' outline and bevel are baked into their textures, so a block is one image.
 
+## Sound
+
+- `audio/voices.ts` synthesizes every sound as a small Web Audio graph (oscillators and filtered noise with short envelopes); `SoundEngine` plays them through a master gain and a compressor and limits how many ring at once. The app has one engine (`audio/sound.ts`), which also holds the volume and mute settings and starts audio on the first gesture.
+- The core knows nothing about sound. It exposes the blocks whose state changed during the last tick (`recentChanges`, transient like `recentMoves`); `Game` turns those in view into sounds (`game/gameSounds.ts`), gathered per frame so many blocks make one sound, and plays a sound for each player command it executes. `Game` depends only on the `SoundOutput` interface.
+
 ## Keys overlay
 
 - The `?` overlay (`KeyHelp.vue`) shows the keys of the screen in front. A screen lists them with `useKeyHelp(() => rows)` during setup (`input/keyHelp.ts`); the getter may depend on state, like the game's menu or debug mode. Dialogs and notices call `useKeyHelpBlocker()` so `?` does nothing while they are open.

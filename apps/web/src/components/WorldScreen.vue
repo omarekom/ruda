@@ -11,6 +11,7 @@ import {
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { sound } from '../audio/sound';
 import { Game, type LabelPlacement } from '../game/game';
 import { createHotbarState } from '../game/hotbar';
 import type { OpenWorld } from '../game/openWorld';
@@ -47,6 +48,7 @@ const DEBUG_KEYS: readonly KeyRow[] = [
 ];
 const MENU_KEYS: readonly KeyRow[] = [
   ['buttons', 'arrows'],
+  ['volume', '←', '→'],
   ['choose', 'Enter'],
   ['resume', 'Esc'],
   ['help', '?'],
@@ -55,7 +57,7 @@ const MENU_KEYS: readonly KeyRow[] = [
 const HOTBAR_EDGE_MARGIN_PX = 64;
 
 const props = defineProps<{ store: WorldStore; world: OpenWorld }>();
-const emit = defineEmits<{ close: []; startScreen: [] }>();
+const emit = defineEmits<{ startScreen: [] }>();
 const { t } = useI18n();
 
 const simulation = new Simulation(props.world.world);
@@ -67,8 +69,8 @@ const dirty = ref(props.world.restored);
 let recoveryStale = false;
 const saving = ref(false);
 const notice = ref<Notice>();
-/** Where to go once the player has decided about unsaved changes. */
-const leavingTo = ref<'worlds' | 'start'>();
+/** Whether the player is asked about unsaved changes before leaving for the start screen. */
+const leaving = ref(false);
 const menuOpen = ref(false);
 const debugOn = ref(false);
 /** Debug mode's own control over time; without it the game runs at normal speed. */
@@ -87,7 +89,7 @@ let autosaveTimer: ReturnType<typeof setInterval> | undefined;
 const paused = computed(() => menuOpen.value || (debugOn.value && debugPaused.value));
 const speed = computed(() => (debugOn.value ? debugSpeed.value : 1));
 const inputEnabled = computed(
-  () => !menuOpen.value && leavingTo.value === undefined && editingLabel.value === undefined,
+  () => !menuOpen.value && !leaving.value && editingLabel.value === undefined,
 );
 
 useKeyHelp(() => {
@@ -198,23 +200,17 @@ async function autosave(): Promise<void> {
   }
 }
 
-function leave(target: 'worlds' | 'start'): void {
-  if (dirty.value) leavingTo.value = target;
-  else finishLeaving(target);
-}
-
-function finishLeaving(target: 'worlds' | 'start'): void {
-  if (target === 'worlds') emit('close');
+function leave(): void {
+  if (dirty.value) leaving.value = true;
   else emit('startScreen');
 }
 
 async function onLeaveChoice(choice: 'save' | 'discard' | 'cancel'): Promise<void> {
-  const target = leavingTo.value;
-  leavingTo.value = undefined;
-  if (choice === 'cancel' || !target) return;
+  leaving.value = false;
+  if (choice === 'cancel') return;
   if (choice === 'save' && !(await save())) return;
   if (choice === 'discard') await props.store.discardRecovery(props.world.id);
-  finishLeaving(target);
+  emit('startScreen');
 }
 
 /**
@@ -251,10 +247,14 @@ function onVisibilityChange(): void {
 
 onMounted(() => {
   if (!canvas.value) return;
-  game.value = new Game(canvas.value, hotbar, simulation, worldSkin.value, {
-    edit: onEdit,
-    editLabel: startLabelEdit,
-  });
+  game.value = new Game(
+    canvas.value,
+    hotbar,
+    simulation,
+    worldSkin.value,
+    { edit: onEdit, editLabel: startLabelEdit },
+    sound,
+  );
   if (simulation.blocks.blockCount === 0) game.value.camera.setCellSize(NEW_WORLD_CELL_SIZE);
   game.value.paused = paused.value;
   game.value.speed = speed.value;
@@ -299,17 +299,15 @@ onBeforeUnmount(() => {
     <GameHud
       :hotbar="hotbar"
       :notice="notice"
-      :blocked="leavingTo !== undefined"
+      :blocked="leaving"
       :debug-on="debugOn"
       @menu="(open) => (menuOpen = open)"
-      @save="save"
-      @worlds="leave('worlds')"
       @debug="toggleDebug"
-      @start="leave('start')"
+      @start="leave"
       @hotbar-span="onHotbarSpan"
     />
     <ConfirmDialog
-      v-if="leavingTo"
+      v-if="leaving"
       blocky
       :message="t('editor.leavePrompt', { name: world.name })"
       :actions="[

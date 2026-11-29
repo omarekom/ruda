@@ -94,8 +94,10 @@ export function moveFocus(elements: readonly HTMLElement[], key: ArrowKey): void
  */
 export function focusHoveredButton(event: PointerEvent): void {
   if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return;
-  const button = event.target.closest('button');
-  if (button && button !== document.activeElement && !button.disabled) {
+  // A slider among the buttons (the menu's volume) takes the focus the same way.
+  const button = event.target.closest<HTMLElement>('button, [role="slider"]');
+  const disabled = button instanceof HTMLButtonElement && button.disabled;
+  if (button && button !== document.activeElement && !disabled) {
     button.focus({ preventScroll: true, focusVisible: false });
   }
 }

@@ -21,10 +21,15 @@
     "title": "Changelog",
     "named": "{version} – {name}",
     "names": {
+      "v1_2": "Sound update",
       "v1_1": "Text update"
     },
     "done": "Done",
     "versions": {
+      "v1_2": [
+        "Sounds: blocks, levers, buttons, pistons and torches click, knock and slide. Only what you see is heard.",
+        "Mute in the top right corner, volume in the pause menu."
+      ],
       "v1_1": [
         "Labels: short notes anywhere in the world. Press T to type one.",
         "Left mouse button now builds, right mouse button breaks (swapped)."
@@ -38,10 +43,9 @@
     }
   },
   "start": {
-    "tagline": "Now with labels!",
+    "tagline": "Now with sound!",
     "play": "Play",
-    "worlds": "Worlds…",
-    "controls": "Controls…"
+    "worlds": "Worlds…"
   },
   "worlds": {
     "defaultName": "New world",
@@ -76,8 +80,6 @@
       "open": "Menu",
       "title": "Game paused",
       "resume": "Back to game",
-      "save": "Save",
-      "worlds": "Worlds…",
       "controls": "Controls…",
       "debugOn": "Debug mode",
       "debugOff": "Hide debug mode",
@@ -223,6 +225,13 @@
     "toLight": "Switch to day",
     "toDark": "Switch to night"
   },
+  "sound": {
+    "mute": "Mute sound",
+    "unmute": "Turn sound on",
+    "volume": "Sound: {percent}%",
+    "volumeOff": "Sound: off",
+    "slider": "Sound volume"
+  },
   "dialog": {
     "cancel": "Cancel",
     "ok": "OK",
@@ -317,6 +326,7 @@
     "close": "? or Esc to close",
     "actions": {
       "buttons": "Move between buttons",
+      "volume": "Sound volume (on its slider)",
       "choose": "Press the button",
       "help": "Show these keys",
       "cards": "Move between worlds",

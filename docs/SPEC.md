@@ -90,16 +90,16 @@ One game, in one blocky, game-like style.
 Start screen
 
 - Shown on every visit. The whole screen is a live preview of the game: a slow ring of delayers runs at reduced speed behind it, so one lamp at a time lights up and hands over to the next.
-- In the middle the blocky **RUDA** logo and three buttons: **Play** (continues the last world, or creates a new one if there is none), **Worlds…** and **Controls…**. Nothing is focused when the screen opens; Tab (or an arrow) focuses Play first, then Tab goes on through Worlds… and Controls… to the light/dark switch, and the arrows reach the switch too.
+- In the middle the blocky **RUDA** logo and two buttons: **Play** (continues the last world, or creates a new one if there is none) and **Worlds…**. Controls are in the game's pause menu only. Nothing is focused when the screen opens; Tab (or an arrow) focuses Play first, then Tab goes on through Worlds… to the mute button and the light/dark switch, and the arrows reach them too.
 - Bottom left, a faint **About** button opens a dialog: what Ruda is (a 2D simulator inspired by Minecraft's redstone, not a copy), that it is independent of Mojang and Microsoft, the contact e-mail, the GitHub repository and a download of this version's source as a `.zip`, laid out in a small table, and a note that the game was programmed with the help of Claude (`ruda_vN.N.zip`, made from the last commit by `pnpm build`).
-- Next to the About button a faint version label (e.g. `1.0`) opens a changelog dialog: a short list of changes for every minor version, newest first, each headed by its number and informal name (`1.1 – Text update`; 1.0 has just its number), with a large icon for its main feature on the right that the text flows around (1.0 the power block, 1.1 a speech bubble). Patch releases are listed only in `CHANGELOG.md`. Versioning and the release checklist are in [UPDATE_GUIDE.md](UPDATE_GUIDE.md).
+- Next to the About button a faint version label (e.g. `1.0`) opens a changelog dialog: a short list of changes for every minor version, newest first, each headed by its number and informal name (`1.1 – Text update`; 1.0 has just its number), with a large icon for its main feature on the right that the text flows around (1.0 the power block, 1.1 a speech bubble, 1.2 a loudspeaker). Patch releases are listed only in `CHANGELOG.md`. Versioning and the release checklist are in [UPDATE_GUIDE.md](UPDATE_GUIDE.md).
 - A link to the library (`#library`, `#admin`) opens it instead; nothing in the game links there for now.
 
 The game
 
 - Real time, simple and playful, with a deliberately blocky look: pixel fonts, bevelled grey buttons, a framed hotbar of plain dark slots; the selected one is marked only by a white frame reaching a little past the hotbar on every side.
-- On screen only: the hotbar (no number hints; the keys still work), the name of the held block popping up briefly when it changes, and in the top right corner the light/dark switch and a menu button.
-- The menu (button or Esc) pauses the simulation. It offers: back to game, save, worlds, controls, debug mode, start screen. Saving shows a short confirmation. It takes the keyboard when it opens: arrows move between the buttons as they are laid out, Enter chooses. The start screen's buttons work the same way. Hovering a button with the mouse moves the focus to it, so only one button is ever highlighted and the arrows carry on from there.
+- On screen only: the hotbar (no number hints; the keys still work), the name of the held block popping up briefly when it changes, and in the top right corner the mute button, the light/dark switch and a menu button.
+- The menu (button or Esc) pauses the simulation. It offers: back to game, controls, debug mode, the sound volume, start screen. Saving is Ctrl+S (with a short confirmation) and Worlds… is on the start screen, so the menu has no buttons for them. It takes the keyboard when it opens: arrows move between the buttons as they are laid out, Enter chooses. The start screen's buttons work the same way. Hovering a button with the mouse moves the focus to it, so only one button is ever highlighted and the arrows carry on from there.
 - **Controls** lists every key and mouse action by section (movement, building, using blocks, game, hotbar), each shown as a key cap. Building lists the label key T. The hotbar is one row with its number keys. Undo and redo are listed under game as Z and Shift+Z.
 - **Keys overlay**: `?` on the start screen, in Worlds, in the game and in its menu overlays a short list of the keys that work there (in the game, debug mode's keys too while it is on); `?`, Esc or a click closes it. It does nothing while typing in a field or while a dialog, notice or the Controls list is open. While it is up, key presses do not reach the screen behind it. Every screen added later gets the overlay too, listing its own keys; every new dialog or notice turns it off while open.
 - Opening a world shows a loading screen once it is sure to open: questions (restoring unsaved changes, updating an older world) and errors (a world that cannot be read, shown in a dialog) come first, without it. The loading screen: a plain dark backdrop, "Loading world", playful status lines and a filling bar. It stays up for at least 1.2 s on purpose, as part of the game feel, so no menu flashes by on the way in.
@@ -111,7 +111,7 @@ The game
 
 Worlds
 
-- **Worlds…** (from the start screen or the menu) shows the worlds as a grid of cards on a calm dark backdrop: a thumbnail, the name and when it was last played, said the friendly way ("just now", "yesterday", "last week"). The most recently played come first.
+- **Worlds…** (from the start screen) shows the worlds as a grid of cards on a calm dark backdrop: a thumbnail, the name and when it was last played, said the friendly way ("just now", "yesterday", "last week"). The most recently played come first.
 - Resting the cursor on a card (or focusing it) for a moment slides a caption over the bottom of its thumbnail: when the world was created ("Created Nov 22, 2026"). Worlds from before creation times were kept have none.
 - Clicking a card plays the world. Clicking the name renames it in place (Enter keeps, Esc cancels). A small delete button on the card asks before deleting. Each card can also export its world as a `.ruda` file.
 - The first card creates a new world; **Import** next to the search field adds a `.ruda` file as a new world to the list. A search field filters the worlds by name.
@@ -125,6 +125,20 @@ Naming
 Still to design:
 
 - UI icons and further tuning of block visuals.
+
+## Sounds
+
+Short mechanical sounds (clicks, latches, small pieces of metal, sliding parts), synthesized in the browser with Web Audio, so there are no sound files.
+
+- The player's edits: placing and breaking blocks (flat components sound smaller and lighter than solid blocks), flipping a lever (up and down sound different), pressing a button, changing a delayer's delay (higher for a longer delay), writing a label (a rubber stamp). Undo and redo are silent.
+- The circuit by itself: pistons extending and retracting (a heavy slide, with no knock of a block set down), torches lighting and going out (a clockwork tick and a lower tock, so a torch clock ticks like a clock), buttons popping back up when their time is over. Delayers passing a signal and wires are silent.
+- Only what is on screen sounds, and circuits fade out smoothly as the view zooms out: full volume at the closest zoom (300%), quieter by the same amount with every zoom step out, silent at 25% and below. The player's own edits always sound.
+- A busy circuit does not turn into noise: each kind of sound plays at most once per frame, only a little louder the more blocks made it, at most 16 sounds ring at once, the same sound never restarts within 35 ms, and a compressor keeps the sum from clipping. Each play varies its pitch slightly, so repeats do not rattle.
+- Sounds are placed left or right by where they happen on screen.
+- Menu buttons click, everywhere in the game (start screen, Worlds, dialogs).
+- In debug mode the same sounds play; at max speed the circuit is silent (the player's edits still sound).
+- Volume: a slider in the pause menu, drawn like a game's options slider: a sunken track with "Sound: 70%" written on it and a raised handle in the buttons' look (in steps of 10%; dragging or clicking moves it, as do the left and right arrows, Home and End; up and down move on to the other buttons). A mute button next to the light/dark switch, in the game and on the start screen. Both are remembered in the browser; moving the slider unmutes, and unmuting at 0% goes back to 70%.
+- Browsers allow sound only after the first click or key press, so nothing plays before it.
 
 ## Debug mode
 
@@ -152,14 +166,6 @@ Built, but **currently switched off in the app** (`LIBRARY_ENABLED` in `App.vue`
 - Admin view at `#admin` in the Library tab: password login, preview and approve or reject waiting submissions, take down published creations.
 - Built-in creations, built and tested in code: block tour, logic gates (NOT, OR, NOR, AND, NAND, XOR), clocks, light chaser, pulse tools (edge detectors, delay line), memory cell (latch), adders (half, full, 2-bit), piston switches, lamp sign.
 - Backend: PHP 8.1+ with SQLite on ordinary PHP hosting (see `apps/library-api/README.md`).
-
-### Sounds
-
-Game mode gets sounds, tuned to its playful feel. To design:
-
-- Which events make a sound: placing and breaking blocks, flipping levers, pressing buttons, pistons pushing and pulling, delayers clicking, torches burning out, menu clicks.
-- How they are made (recorded samples or synthesized in the browser) and how loud a busy circuit may get, so many events at once don't turn into noise.
-- A volume setting and mute in the pause menu; whether expert mode has sounds at all.
 
 ## Future
 

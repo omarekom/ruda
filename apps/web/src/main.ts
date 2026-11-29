@@ -1,8 +1,10 @@
 import { createApp } from 'vue';
 import App from './App.vue';
+import { installSound } from './audio/sound';
 import './fonts';
 import { i18n } from './i18n';
 import './style.css';
 import './styles/blocky.css';
 
+installSound();
 createApp(App).use(i18n).mount('#app');
