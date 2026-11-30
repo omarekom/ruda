@@ -2,6 +2,14 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## Unreleased – Modular update
+
+- Selection mode (`V`, or Shift + drag while building), a mode of its own: select a rectangle, drag it to move it, and copy, cut, paste, rotate or delete it from the hotbar, which flips over to show these commands, or with Ctrl+C, Ctrl+X, Ctrl+V, `R` and Delete. Pasted areas follow the cursor as a ghost, red where they don't fit. The clipboard works across worlds.
+- Modules: make a module from a selection; its name is the label in its top left cell. `E` opens the modules panel to rename modules, write their descriptions, show where they are used and take them in hand; a module in hand places copy after copy, in either mode. Copies are locked except their levers and buttons, and every change to the source happens in all of them at once. Modules can be nested, never inside themselves; one that is used can't be deleted.
+- Undo and redo (Z, Shift+Z) work outside debug mode too.
+- Debug mode shows the selection and the module under the cursor.
+- File format version 3 (adds modules and instances). Older files still open.
+
 ## 1.2 – Sound update (2026-11-29)
 
 - Sounds: placing and breaking blocks, levers, buttons, delayers and labels, plus pistons, torches and buttons popping back up in running circuits. Only what is on screen sounds, circuits fade out when zoomed out, and busy circuits are held back so they don't turn into noise. Menu buttons click.
