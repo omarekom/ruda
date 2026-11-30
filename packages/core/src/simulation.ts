@@ -326,8 +326,9 @@ export class Simulation {
     for (const { source, cells: changed, labels: relabelled } of changes.values()) {
       // Pistons move blocks in each copy on their own, so a copy may no longer match its
       // source beyond the changed cells; it is then rebuilt whole, keeping its state wherever
-      // the structure still matches.
-      const rebuild = removedPiston || holdsPiston(this.world, source);
+      // the structure still matches. Pistons never move labels, so a change of labels alone
+      // needs no rebuild.
+      const rebuild = changed.length > 0 && (removedPiston || holdsPiston(this.world, source));
       for (const placement of placementsOf(this.world, source.id)) {
         if (rebuild) {
           syncPlacement(this.world, placement, writer);
