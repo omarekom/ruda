@@ -459,7 +459,7 @@ export class Game {
   private afterEdit(applied: boolean): boolean {
     if (applied) {
       this.revision++;
-      this.areas.refresh();
+      this.areas.edited();
       this.renderer.invalidate();
       this.events.edit();
     }

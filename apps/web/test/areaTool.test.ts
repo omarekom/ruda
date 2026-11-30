@@ -123,3 +123,20 @@ function moduleFragmentOf(simulation: Simulation): Fragment {
   if (!fragment) throw new Error('No module');
   return fragment;
 }
+
+describe('a module in hand', () => {
+  it('follows its source and is let go of once the module is gone', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
+    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 } });
+    const tool = toolFor(simulation);
+    tool.startModule(1);
+    simulation.execute({ kind: 'place', x: 1, y: 0, block: createBlock('lamp') });
+    tool.edited();
+    tool.hover([5.5, 5.5]);
+    expect(tool.overlay(0)?.ghost?.fragment.blocks).toHaveLength(2);
+    simulation.execute({ kind: 'removeArea', area: { x: 0, y: 0, width: 2, height: 1 } });
+    tool.edited();
+    expect(tool.holdingModule).toBe(false);
+  });
+});

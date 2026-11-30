@@ -255,6 +255,15 @@ export class AreaTool {
     return fragment && { ...paste, fragment: rotateFragment(fragment, paste.rotation) };
   }
 
+  /**
+   * The world was edited: a module in hand follows its source, so its ghost shows what a click
+   * places, and is let go of once the module is gone (its making was undone).
+   */
+  edited(): void {
+    if (this.paste) this.paste = this.renewed(this.paste);
+    this.refresh();
+  }
+
   /** Esc: drops the paste in hand, or else the selection; false if there was neither. */
   cancel(): boolean {
     if (this.paste) {
@@ -454,12 +463,7 @@ export class AreaTool {
     const [x, y] = pasteCorner(fragment, this.pasteCell());
     // An empty fragment places nothing, but is let go of all the same.
     if (!this.apply({ kind: 'paste', x, y, fragment })) return;
-    if (!paste.selectPlaced) {
-      // The next copy is built from the module as it is then, not as it was taken in hand.
-      this.paste = this.renewed(paste);
-      this.refresh();
-      return;
-    }
+    if (!paste.selectPlaced) return;
     this.paste = undefined;
     this.setSelection({ x, y, width: fragment.width, height: fragment.height });
   }
@@ -500,7 +504,9 @@ export class AreaTool {
     const area = this.selected;
     if (!area || !this.host.execute({ kind: 'makeModule', area })) return;
     this.setSelection(undefined);
-    if (this.host.world.label(area.x, area.y) === undefined)
+    // A copy in the corner holds the name cell, whose label follows that copy's module.
+    const nameable = !this.host.check({ kind: 'label', x: area.x, y: area.y, text: '' });
+    if (nameable && this.host.world.label(area.x, area.y) === undefined)
       this.host.editLabel(area.x, area.y, '');
   }
 
