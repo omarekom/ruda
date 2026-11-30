@@ -28,17 +28,22 @@ interface Step {
 interface Entry {
   readonly undo: Step;
   readonly redo: Step;
+  /** An area edit is too large to skip over: when it can no longer be reversed, undo stops. */
+  readonly area?: true;
 }
 
 /**
  * Runs player commands on a simulation and remembers how to reverse them. Undo and redo are
- * commands too, so they work the same way over the network. An edit that the running world
- * has since made impossible to reverse is dropped and the next one is tried instead.
+ * commands too, so they work the same way over the network. A cell edit that the running world
+ * has since made impossible to reverse is dropped and the next one is tried instead. An area
+ * edit is dropped too, but undo stops there (`stoppedAtChange`), since quietly reversing an
+ * earlier edit in its place could change a large part of the world unasked.
  */
 export class History {
   private readonly done: Entry[] = [];
   private undone: Entry[] = [];
   private forgotten = false;
+  private stopped = false;
 
   constructor(
     private readonly simulation: Simulation,
@@ -68,23 +73,34 @@ export class History {
     return this.forgotten;
   }
 
+  /**
+   * Whether the last undo or redo did nothing because it came to an area edit the world no
+   * longer allows (time went on since); that edit is dropped, so the next press goes on.
+   */
+  get stoppedAtChange(): boolean {
+    return this.stopped;
+  }
+
   /** Reverses the latest edit that can still be reversed; false if there is none. */
   undo(): boolean {
-    for (let entry = this.done.pop(); entry; entry = this.done.pop()) {
-      if (this.apply(entry.undo)) {
-        this.undone.push(entry);
-        return true;
-      }
-    }
-    return false;
+    return this.walk(this.done, this.undone, 'undo');
   }
 
   /** Repeats the latest undone edit that can still be repeated; false if there is none. */
   redo(): boolean {
-    for (let entry = this.undone.pop(); entry; entry = this.undone.pop()) {
-      if (this.apply(entry.redo)) {
-        this.done.push(entry);
+    return this.walk(this.undone, this.done, 'redo');
+  }
+
+  private walk(from: Entry[], to: Entry[], way: 'undo' | 'redo'): boolean {
+    this.stopped = false;
+    for (let entry = from.pop(); entry; entry = from.pop()) {
+      if (this.apply(entry[way])) {
+        to.push(entry);
         return true;
+      }
+      if (entry.area) {
+        this.stopped = true;
+        return false;
       }
     }
     return false;
@@ -93,7 +109,7 @@ export class History {
   /**
    * An area command is undone by the reverse of the patch it came to, and redone by that patch
    * itself, so the ids it gave out stay the same. A patch whose content time has changed (a
-   * piston pushed a block away) is refused and skipped like a guarded step.
+   * piston pushed a block away) is refused, dropped, and stops undo.
    */
   private areaEntry(): Entry | undefined {
     const patch = this.simulation.lastPatch;
@@ -101,6 +117,7 @@ export class History {
     return {
       undo: { commands: [{ kind: 'patch', patch: reversePatch(patch) }], guard: undefined },
       redo: { commands: [{ kind: 'patch', patch }], guard: undefined },
+      area: true,
     };
   }
 

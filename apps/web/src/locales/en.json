@@ -188,6 +188,7 @@
       "overlap": "Can't cut through a module",
       "turnsSource": "A module's source can't be turned",
       "splitsPiston": "The border would split a piston",
+      "coversName": "A module's top left cell holds its name, so no copy can lie there",
       "copied": "Copied {width} × {height}",
       "cut": "Cut {width} × {height}",
       "invalidText": "A description can't hold tabs or other control characters"

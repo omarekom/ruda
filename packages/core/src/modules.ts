@@ -10,7 +10,7 @@ import {
   type Rect,
   type Rotation,
 } from './coords';
-import type { Instance, ModuleArea, ReadonlyWorld } from './world';
+import type { Instance, ModuleArea, ReadonlyWorld, World } from './world';
 
 /** The largest selection, module or pasted area, in cells along each side. */
 export const MAX_AREA_SIZE = 256;
@@ -29,6 +29,8 @@ export interface Placement {
   readonly height: number;
   /** The instances it goes through, outermost first; the last is the module's own instance. */
   readonly path: readonly number[];
+  /** The top left cells of the copies it is nested in, which hold their names, not its labels. */
+  readonly reserved: readonly (readonly [number, number])[];
 }
 
 export function instanceRect(world: ReadonlyWorld, instance: Instance): Rect | undefined {
@@ -45,18 +47,29 @@ export function placementCell(placement: Placement, dx: number, dy: number): [nu
 }
 
 /**
- * Where a label starting in cell (dx, dy) of the source starts in the placement. Labels read
- * east whatever the turn, so the name (top left) stays top left; a label that would land there
- * instead is left out.
+ * Where a label starting in cell (dx, dy) of the source starts in the placement, if the
+ * placement shows it. Labels read east whatever the turn, so the name (top left) stays top
+ * left, and a label that would land there instead is left out. A copy nested in another one
+ * leaves the outer copy's name cell to it, and labels of copies nested in the source are shown
+ * by those copies' own placements, so every cell has one placement deciding its label.
  */
-export function placementLabelCell(
+export function labelTarget(
+  world: ReadonlyWorld,
   placement: Placement,
   dx: number,
   dy: number,
 ): [number, number] | undefined {
-  if (dx === 0 && dy === 0) return [placement.x, placement.y];
+  const source = world.module(placement.module);
+  if (!source) return undefined;
+  const reserved = (x: number, y: number): boolean =>
+    placement.reserved.some(([rx, ry]) => rx === x && ry === y);
+  if (dx === 0 && dy === 0) {
+    return reserved(placement.x, placement.y) ? undefined : [placement.x, placement.y];
+  }
+  if (instanceAt(world, source.x + dx, source.y + dy)) return undefined;
   const [rx, ry] = rotateCell(dx, dy, placement.width, placement.height, placement.rotation);
-  return rx === 0 && ry === 0 ? undefined : [placement.x + rx, placement.y + ry];
+  const [x, y] = [placement.x + rx, placement.y + ry];
+  return (rx === 0 && ry === 0) || reserved(x, y) ? undefined : [x, y];
 }
 
 export function rotateBlock(block: Block, rotation: Rotation): Block {
@@ -180,6 +193,7 @@ export function placementsOf(world: ReadonlyWorld, module: number): readonly Pla
         width: source.width,
         height: source.height,
         path: [instance.id],
+        reserved: [],
       };
       placements.push(own);
       const container = layout.containers.get(instance.id);
@@ -192,6 +206,17 @@ export function placementsOf(world: ReadonlyWorld, module: number): readonly Pla
   }
   layout.placements.set(module, placements);
   return placements;
+}
+
+/** Every placement that goes through the instance: its own, those nested in it and its copies inside other copies. */
+export function placementsThrough(world: ReadonlyWorld, instance: number): Placement[] {
+  const found: Placement[] = [];
+  for (const source of world.modules) {
+    for (const placement of placementsOf(world, source.id)) {
+      if (placement.path.includes(instance)) found.push(placement);
+    }
+  }
+  return found.sort((a, b) => a.path.length - b.path.length);
 }
 
 /** Where `inner`, an instance inside `outer`'s source, appears in a placement of `outer`. */
@@ -217,6 +242,7 @@ function nested(placement: Placement, outer: ModuleArea, inner: Placement): Plac
     y: placement.y + Math.min(ay, by),
     rotation: addRotations(inner.rotation, placement.rotation),
     path: [...placement.path, ...inner.path],
+    reserved: [...placement.reserved, [placement.x, placement.y]],
   };
 }
 
@@ -332,7 +358,7 @@ export function syncLabel(
   writer: CellWriter,
 ): void {
   const source = world.module(placement.module);
-  const target = placementLabelCell(placement, dx, dy);
+  const target = labelTarget(world, placement, dx, dy);
   if (!source || !target) return;
   const text = world.label(source.x + dx, source.y + dy);
   if (world.label(...target) !== text) writer.setLabel(...target, text);
@@ -370,16 +396,56 @@ export function syncPlacement(
   for (const cell of labels) {
     syncLabel(world, placement, cell % width, Math.floor(cell / width), writer);
   }
-  // The name moved to the top left corner, so where it would have turned to holds no label.
+  // The name moved to the top left corner, so where it would have turned to holds no label,
+  // unless that is the name cell of a copy this one is nested in.
   const [x, y] = placementCell(placement, 0, 0);
   const keptName = x === placement.x && y === placement.y;
-  if (!keptName && world.label(x, y) !== undefined) writer.setLabel(x, y, undefined);
+  const reserved = placement.reserved.some(([rx, ry]) => rx === x && ry === y);
+  if (!keptName && !reserved && world.label(x, y) !== undefined) writer.setLabel(x, y, undefined);
 }
 
 function forEachInArea(
   world: ReadonlyWorld,
   area: Rect,
-  visit: (x: number, y: number) => void,
+  visit: (x: number, y: number, block: Block) => void,
 ): void {
   world.forEachInRect(area.x, area.y, area.x + area.width - 1, area.y + area.height - 1, visit);
+}
+
+/**
+ * Brings every copy in step with its source, as a file is loaded: a damaged or hand-made file
+ * may hold copies that differ from their module. Modules inside other sources come first, so
+ * the copies of those sources take in their up-to-date contents. Sources that hold a piston
+ * are left as they are, since their copies' pistons may rightly have moved blocks.
+ */
+export function followSources(world: World): void {
+  const writer: CellWriter = {
+    setBlock: (x, y, block) => world.set(x, y, block),
+    setLabel: (x, y, text) => world.setLabel(x, y, text),
+  };
+  const contained = new Map<number, number[]>();
+  for (const instance of world.instances) {
+    const container = containerOf(world, instance);
+    if (container === undefined) continue;
+    contained.set(container, [...(contained.get(container) ?? []), instance.module]);
+  }
+  const done = new Set<number>();
+  const follow = (module: number): void => {
+    if (done.has(module)) return;
+    done.add(module);
+    for (const inner of contained.get(module) ?? []) follow(inner);
+    const source = world.module(module);
+    if (!source || holdsPiston(world, source)) return;
+    for (const placement of placementsOf(world, module)) syncPlacement(world, placement, writer);
+  };
+  for (const source of world.modules) follow(source.id);
+}
+
+/** Whether a piston (or its head) lies in the area. */
+export function holdsPiston(world: ReadonlyWorld, area: Rect): boolean {
+  let found = false;
+  forEachInArea(world, area, (_x, _y, block) => {
+    if (block.type === 'piston' || block.type === 'piston_head') found = true;
+  });
+  return found;
 }

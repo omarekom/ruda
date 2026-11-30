@@ -4,6 +4,7 @@ import {
   copyArea,
   createBlock,
   History,
+  instanceRect,
   moduleFragment,
   parseWorld,
   placementsOf,
@@ -19,7 +20,8 @@ import {
   type Rect,
   type Rotation,
 } from '../src';
-import { placementLabelCell, rotateBlock, sameStructure } from '../src/modules';
+import { labelTarget, rotateBlock, sameStructure } from '../src/modules';
+import { findBrokenPistons } from '../src/pistons';
 
 /**
  * Random edits, area commands, undo, redo and ticks on a small world, checking after every
@@ -75,7 +77,7 @@ function expectCopiesFollow(sim: Simulation): void {
               ? copy === undefined
               : copy !== undefined && sameStructure(rotateBlock(from, placement.rotation), copy);
           expect(same, `module ${source.id} cell ${dx},${dy}`).toBe(true);
-          const label = placementLabelCell(placement, dx, dy);
+          const label = labelTarget(world, placement, dx, dy);
           if (label) expect(world.label(...label)).toBe(world.label(source.x + dx, source.y + dy));
         }
       }
@@ -83,7 +85,27 @@ function expectCopiesFollow(sim: Simulation): void {
   }
 }
 
+/** A lever or a button somewhere in a copy, if there is one. */
+function leverInCopy(sim: Simulation, next: (n: number) => number): [number, number] | undefined {
+  const inputs: [number, number][] = [];
+  for (const instance of sim.blocks.instances) {
+    const rect = instanceRect(sim.blocks, instance);
+    if (!rect) continue;
+    sim.blocks.forEachInRect(
+      rect.x,
+      rect.y,
+      rect.x + rect.width - 1,
+      rect.y + rect.height - 1,
+      (x, y, block) => {
+        if (block.type === 'lever' || block.type === 'button') inputs.push([x, y]);
+      },
+    );
+  }
+  return inputs[next(inputs.length)];
+}
+
 function expectConsistent(sim: Simulation): void {
+  expect(findBrokenPistons(sim.blocks)).toEqual([]);
   expectCopiesFollow(sim);
   const text = serializeWorld(sim.blocks, 'Property');
   const loaded = parseWorld(text).world;
@@ -97,10 +119,14 @@ function expectConsistent(sim: Simulation): void {
   });
 }
 
-/** Everything but state: what undo and redo must bring back exactly. */
+/**
+ * Everything but state: what undo and redo must bring back exactly. A piston's head is state
+ * too, since a piston comes back retracted and extends again on the next tick.
+ */
 function structure(sim: Simulation): string {
   const parts: string[] = [];
   sim.blocks.forEach((x, y, block) => {
+    if (block.type === 'piston_head') return;
     const facing = 'facing' in block ? block.facing : '';
     const delay = block.type === 'delayer' ? block.line.length : '';
     parts.push(`${x},${y},${block.type},${facing},${delay}`);
@@ -185,12 +211,24 @@ describe('modules under random edits', () => {
       for (let step = 0; step < STEPS; step++) {
         const roll = next(20);
         if (roll === 0) {
-          clipboard = copyArea(sim.blocks, { x: next(12), y: next(12), width: 4, height: 3 });
+          // Copying a whole copy takes its pistons as they are, perhaps extended.
+          const instances = [...sim.blocks.instances];
+          const instance = instances[next(instances.length)];
+          const rect = instance && instanceRect(sim.blocks, instance);
+          clipboard = copyArea(
+            sim.blocks,
+            rect ?? { x: next(12), y: next(12), width: 4, height: 3 },
+          );
         } else if (roll === 1) {
           expectUndoRedoRoundTrip(sim, history);
         } else if (roll === 2) {
           history.undo();
         } else if (roll === 3) {
+          sim.step(1 + next(3));
+        } else if (roll === 4) {
+          // A copy's own input, so its pistons push where the source's do not.
+          const lever = leverInCopy(sim, next);
+          if (lever) sim.execute({ kind: 'interact', x: lever[0], y: lever[1] });
           sim.step(1 + next(3));
         } else {
           const command = randomCommand(sim, next, clipboard);

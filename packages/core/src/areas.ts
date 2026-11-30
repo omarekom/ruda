@@ -59,6 +59,9 @@ export interface AreaContent {
 export interface Patch {
   readonly remove: AreaContent;
   readonly add: AreaContent;
+  /** The area the edit took its content from and the area it left content in, for selecting them. */
+  readonly from?: Rect;
+  readonly to?: Rect;
 }
 
 /** Why an edit cannot be done. */
@@ -75,6 +78,8 @@ export type Refusal =
   | { readonly reason: 'contains_itself'; readonly module: number; readonly contained: number }
   /** A module whose instances are still placed would be deleted. */
   | { readonly reason: 'in_use'; readonly module: number; readonly count: number }
+  /** An instance would hold the top left cell of a source, where the module's name goes. */
+  | { readonly reason: 'covers_name'; readonly module: number }
   /** A whole source would be turned; its instances could not follow. */
   | { readonly reason: 'turns_source' }
   /** The border of a new module would run between a piston and its head. */
@@ -220,6 +225,7 @@ export function pastePatch(world: ReadonlyWorld, x: number, y: number, fragment:
       instances,
       modules: [],
     },
+    to: { x, y, width: fragment.width, height: fragment.height },
   };
 }
 
@@ -260,7 +266,14 @@ export function movePatch(
       y: toY + source.y - area.y,
     })),
   };
-  return { remove: content, add };
+  const [width, height] = rotatedSize(area.width, area.height, rotation);
+  return { remove: content, add, from: area, to: { x: toX, y: toY, width, height } };
+}
+
+/** The patch that removes everything in the area. */
+export function removePatch(world: ReadonlyWorld, area: Rect): Patch | Refusal {
+  const content = contentOf(world, area);
+  return 'reason' in content ? content : { remove: content, add: EMPTY_CONTENT, from: area };
 }
 
 /** The patch that makes the area a new module's source. */
@@ -268,6 +281,20 @@ export function makeModulePatch(world: ReadonlyWorld, area: Rect): Patch {
   return {
     remove: EMPTY_CONTENT,
     add: { ...EMPTY_CONTENT, modules: [{ id: world.nextModuleId, ...area }] },
+    from: area,
+    to: area,
+  };
+}
+
+/** The patch that ends a module, leaving the blocks and labels of its source as they are. */
+export function removeModulePatch(world: ReadonlyWorld, module: number): Patch | Refusal {
+  const source = world.module(module);
+  if (!source) return { reason: 'changed' };
+  return {
+    remove: { ...EMPTY_CONTENT, modules: [source] },
+    add: EMPTY_CONTENT,
+    from: source,
+    to: source,
   };
 }
 
@@ -295,7 +322,12 @@ export function withCurrentInstances(world: ReadonlyWorld, patch: Patch): Patch 
 
 /** The patch that undoes `patch` once it has been applied. */
 export function reversePatch(patch: Patch): Patch {
-  return { remove: patch.add, add: patch.remove };
+  return {
+    remove: patch.add,
+    add: patch.remove,
+    ...(patch.to && { from: patch.to }),
+    ...(patch.from && { to: patch.from }),
+  };
 }
 
 /**
@@ -397,7 +429,9 @@ export function checkLayout(world: ReadonlyWorld, patch: Patch): Refusal | undef
     if (module !== undefined) return { reason: 'locked', module };
   }
 
-  const refused = checkAreas(world, add, modules, instances, removedCells);
+  const refused =
+    checkAreas(world, add, modules, instances, removedCells) ??
+    checkAddedPistons(add, modules, instances);
   if (refused) return refused;
   if (
     remove.instances.length + add.instances.length + remove.modules.length + add.modules.length ===
@@ -411,7 +445,8 @@ export function checkLayout(world: ReadonlyWorld, patch: Patch): Refusal | undef
       container: [...modules.values()].find((source) => rectInside(rect, source))?.id,
     })),
   );
-  return cycle && { reason: 'contains_itself', ...cycle };
+  if (cycle) return { reason: 'contains_itself', ...cycle };
+  return coveredName(add, modules, instances);
 }
 
 /**
@@ -491,6 +526,56 @@ function checkAreas(
     }
     for (const source of modules.values()) {
       if (rectsOverlap(rect, source) && !rectInside(rect, source)) return { reason: 'overlap' };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * An added piston and its head must lie in the same area, since pistons never reach across the
+ * border of a source or an instance (a piston pasted just outside a source, its head inside).
+ */
+function checkAddedPistons(
+  add: AreaContent,
+  modules: ReadonlyMap<number, ModuleArea>,
+  instances: ReadonlyMap<number, { readonly instance: Instance; readonly rect: Rect }>,
+): Refusal | undefined {
+  const areaOf = (x: number, y: number): string => {
+    for (const { instance, rect } of instances.values()) {
+      if (rectContains(rect, x, y)) return `i${instance.id}`;
+    }
+    for (const source of modules.values()) if (rectContains(source, x, y)) return `m${source.id}`;
+    return '';
+  };
+  for (const [x, y, block] of add.blocks) {
+    if (block.type !== 'piston' || !block.extended) continue;
+    const [dx, dy] = offset(block.facing);
+    if (areaOf(x, y) !== areaOf(x + dx, y + dy)) return { reason: 'splits_piston' };
+  }
+  return undefined;
+}
+
+/**
+ * The name of a module is the label in its source's top left cell, which must stay free to
+ * edit: an instance there would put its own module's name in its place.
+ */
+function coveredName(
+  add: AreaContent,
+  modules: ReadonlyMap<number, ModuleArea>,
+  instances: ReadonlyMap<number, { readonly instance: Instance; readonly rect: Rect }>,
+): Refusal | undefined {
+  for (const source of add.modules) {
+    for (const { rect } of instances.values()) {
+      if (rectContains(rect, source.x, source.y))
+        return { reason: 'covers_name', module: source.id };
+    }
+  }
+  for (const added of add.instances) {
+    const rect = instances.get(added.id)?.rect;
+    for (const source of modules.values()) {
+      if (rect && rectContains(rect, source.x, source.y)) {
+        return { reason: 'covers_name', module: source.id };
+      }
     }
   }
   return undefined;

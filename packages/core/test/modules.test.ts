@@ -16,6 +16,7 @@ import {
   type Rect,
   type Rotation,
 } from '../src';
+import { findCycle } from '../src/modules';
 import { simulationFrom } from './helpers';
 
 const stone = createBlock('stone');
@@ -352,19 +353,38 @@ describe('module dependencies', () => {
     });
   });
 
-  it('refuses a cycle through another module', () => {
+  it('finds a cycle through another module', () => {
+    // Copies the size of their source cannot form one today, since a copy never covers a
+    // source's name cell; the check stays for copies smaller than their source.
+    expect(
+      findCycle([
+        { module: 2, container: 1 },
+        { module: 3, container: 2 },
+        { module: 1, container: 3 },
+      ]),
+    ).toMatchObject({ module: 1 });
+    expect(findCycle([{ module: 2, container: 1 }])).toBeUndefined();
+  });
+
+  it('refuses an instance on the name cell of a source', () => {
     const sim = new Simulation();
-    const a = makeModule(sim, { x: 0, y: 0, width: 3, height: 3 });
-    const b = makeModule(sim, { x: 10, y: 0, width: 3, height: 3 });
-    placeInstance(sim, b, 0, 0);
-    const fragment = moduleFragment(sim.blocks, a);
+    const outer = makeModule(sim, { x: 0, y: 0, width: 5, height: 5 });
+    const inner = makeModule(sim, { x: 10, y: 0, width: 2, height: 2 });
+    const fragment = moduleFragment(sim.blocks, inner);
     if (!fragment) throw new Error('No module');
-    expect(sim.check({ kind: 'paste', x: 10, y: 0, fragment })).toMatchObject({
-      reason: 'contains_itself',
+    expect(sim.check({ kind: 'paste', x: 0, y: 0, fragment })).toEqual({
+      reason: 'covers_name',
+      module: outer,
+    });
+    expect(sim.check({ kind: 'paste', x: 1, y: 0, fragment })).toBeUndefined();
+    placeInstance(sim, inner, 12, 4);
+    expect(sim.check({ kind: 'makeModule', area: { x: 12, y: 4, width: 3, height: 3 } })).toEqual({
+      reason: 'covers_name',
+      module: 3,
     });
   });
 
-  it('detects a cycle on load', () => {
+  it('refuses instances on the name cell of a source on load', () => {
     const text = JSON.stringify({
       rudaversion: 3,
       name: 'x',
@@ -380,8 +400,8 @@ describe('module dependencies', () => {
     });
     expect(() => parseWorld(text)).toThrow(RudaFileError);
     const repaired = repairWorld(text);
-    expect(repaired.problems).toHaveLength(1);
-    expect([...repaired.world.instances]).toHaveLength(1);
+    expect(repaired.problems).toHaveLength(2);
+    expect([...repaired.world.instances]).toHaveLength(0);
   });
 });
 
@@ -461,5 +481,98 @@ describe('module descriptions', () => {
     sim.execute({ kind: 'moveArea', area, toX: 4, toY: 0, rotation: 0 });
     expect(sim.blocks.module(1)).toMatchObject({ x: 4 });
     expect(sim.blocks.description(1)).toBe('Note');
+  });
+});
+
+describe('ending a module', () => {
+  it('ends an unused module and keeps its blocks, undone in one step', () => {
+    const sim = simulationFrom('S');
+    const history = new History(sim);
+    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 } });
+    expect(history.execute({ kind: 'removeModule', module: 1 })).toBe(true);
+    expect(sim.blocks.module(1)).toBeUndefined();
+    expect(sim.blocks.get(0, 0)).toEqual(stone);
+    history.undo();
+    expect(sim.blocks.module(1)).toMatchObject({ x: 0, width: 2 });
+  });
+
+  it('refuses to end a module that is used', () => {
+    const sim = simulationFrom('S');
+    const module = makeModule(sim, { x: 0, y: 0, width: 1, height: 1 });
+    placeInstance(sim, module, 3, 0);
+    expect(sim.check({ kind: 'removeModule', module })).toEqual({
+      reason: 'in_use',
+      module,
+      count: 1,
+    });
+  });
+});
+
+describe('the area an edit leaves', () => {
+  it('names the areas of a move, both ways', () => {
+    const sim = simulationFrom('SS');
+    const history = new History(sim);
+    const area = { x: 0, y: 0, width: 2, height: 1 };
+    history.execute({ kind: 'moveArea', area, toX: 5, toY: 5, rotation: 1 });
+    expect(sim.lastPatch?.to).toEqual({ x: 5, y: 5, width: 1, height: 2 });
+    history.undo();
+    expect(sim.lastPatch?.to).toEqual(area);
+    history.execute({ kind: 'removeArea', area });
+    history.undo();
+    expect(sim.lastPatch?.to).toEqual(area);
+    history.redo();
+    expect(sim.lastPatch?.to).toBeUndefined();
+  });
+});
+
+describe('undo of area edits the world has changed since', () => {
+  it('stops at the area edit instead of undoing the one before it', () => {
+    const sim = simulationFrom('Lp');
+    sim.execute({ kind: 'place', x: 2, y: 0, block: stone });
+    const history = new History(sim);
+    history.execute({ kind: 'place', x: 0, y: 5, block: stone });
+    history.execute({
+      kind: 'moveArea',
+      area: { x: 0, y: 0, width: 6, height: 1 },
+      toX: 0,
+      toY: 2,
+      rotation: 0,
+    });
+    sim.execute({ kind: 'interact', x: 0, y: 2 });
+    sim.step(4);
+    expect(history.undo()).toBe(false);
+    expect(history.stoppedAtChange).toBe(true);
+    expect(sim.blocks.get(0, 5)).toEqual(stone);
+    expect(history.undo()).toBe(true);
+    expect(history.stoppedAtChange).toBe(false);
+    expect(sim.blocks.get(0, 5)).toBeUndefined();
+  });
+});
+
+describe('copies of a loaded file', () => {
+  it('follow their source even when the file says otherwise', () => {
+    const sim = simulationFrom('S-');
+    const module = makeModule(sim, { x: 0, y: 0, width: 2, height: 1 });
+    placeInstance(sim, module, 0, 3);
+    const file = JSON.parse(serializeWorld(sim.blocks, 'Copies')) as {
+      blocks: Record<string, number[]>;
+    };
+    // The copy's wire is gone and a lamp stands in for its stone.
+    file.blocks = { stone: [0, 0], wire: [1, 0], lamp: [0, 3] };
+    const loaded = parseWorld(JSON.stringify(file)).world;
+    expect(loaded.get(0, 3)).toEqual(stone);
+    expect(loaded.get(1, 3)).toEqual({ type: 'wire' });
+  });
+});
+
+describe('pistons at the border of a source', () => {
+  it('refuses to paste a piston whose head would reach into a source', () => {
+    const sim = simulationFrom('#p');
+    sim.step(3);
+    expect(sim.blocks.get(1, 0)).toMatchObject({ extended: true });
+    const fragment = copyArea(sim.blocks, { x: 1, y: 0, width: 2, height: 1 });
+    makeModule(sim, { x: 6, y: 0, width: 3, height: 3 });
+    expect(sim.check({ kind: 'paste', x: 5, y: 1, fragment })).toEqual({ reason: 'splits_piston' });
+    expect(sim.check({ kind: 'paste', x: 6, y: 1, fragment })).toBeUndefined();
   });
 });

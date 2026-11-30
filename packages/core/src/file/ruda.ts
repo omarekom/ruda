@@ -2,6 +2,7 @@ import { checkLayout, EMPTY_CONTENT, type Refusal } from '../areas';
 import { blockFromState, isBlockType, stateOf, type Block } from '../blocks';
 import { cellKey, isInWorld, type Rotation } from '../coords';
 import { isValidDescription, isValidLabel } from '../labels';
+import { followSources } from '../modules';
 import { findBrokenPistons } from '../pistons';
 import { World, type Instance, type ModuleArea, type ReadonlyWorld } from '../world';
 import { RudaFileError } from './errors';
@@ -194,6 +195,7 @@ function buildWorld(json: unknown, report: Report): LoadedWorld {
   if (file.labels !== undefined) addLabels(world, file.labels, report);
   if (file.modules !== undefined) addModules(world, file.modules, report);
   if (file.instances !== undefined) addInstances(world, file.instances, report);
+  followSources(world);
   return {
     name: typeof name === 'string' ? name : '',
     world,

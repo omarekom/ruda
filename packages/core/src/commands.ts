@@ -33,6 +33,8 @@ export type AreaCommand =
     }
   /** Makes the area the source of a new module. */
   | { readonly kind: 'makeModule'; readonly area: Rect }
+  /** Ends a module that is not used; the blocks and labels of its source stay as they are. */
+  | { readonly kind: 'removeModule'; readonly module: number }
   /** Removes and adds exact content; what the other area commands come down to, and their undo. */
   | { readonly kind: 'patch'; readonly patch: Patch };
 

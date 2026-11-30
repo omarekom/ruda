@@ -12,8 +12,8 @@ import {
   makeModulePatch,
   movePatch,
   pastePatch,
-  contentOf,
-  EMPTY_CONTENT,
+  removeModulePatch,
+  removePatch,
   type Patch,
   type PlacedBlock,
   type PlacedLabel,
@@ -37,7 +37,6 @@ import {
   opposite,
   rectContains,
   type Direction,
-  type Rect,
 } from './coords';
 import {
   channelKey,
@@ -50,8 +49,10 @@ import {
 import { isValidDescription, isValidLabel } from './labels';
 import {
   instanceAt,
+  holdsPiston,
   instanceRect,
   placementsOf,
+  placementsThrough,
   sameStructure,
   sourceAt,
   syncCell,
@@ -222,10 +223,10 @@ export class Simulation {
     switch (command.kind) {
       case 'paste':
         return pastePatch(this.world, command.x, command.y, command.fragment);
-      case 'removeArea': {
-        const content = contentOf(this.world, command.area);
-        return 'reason' in content ? content : { remove: content, add: EMPTY_CONTENT };
-      }
+      case 'removeArea':
+        return removePatch(this.world, command.area);
+      case 'removeModule':
+        return removeModulePatch(this.world, command.module);
       case 'moveArea':
         return movePatch(this.world, command.area, command.toX, command.toY, command.rotation);
       case 'makeModule':
@@ -253,12 +254,12 @@ export class Simulation {
     for (const instance of add.instances) this.world.setInstance(instance);
     for (const [x, y, block] of add.blocks) writer.setBlock(x, y, block);
     for (const [x, y, text] of add.labels) writer.setLabel(x, y, text);
-    // A pasted instance may have been copied before its module changed, so it follows the source.
-    for (const { id, module } of add.instances) {
-      const own = placementsOf(this.world, module).find(
-        ({ path }) => path.length === 1 && path[0] === id,
-      );
-      if (own) syncPlacement(this.world, own, writer);
+    // A pasted instance may have been copied before its module changed, so it follows the
+    // source, and so do the copies nested in it, whose labels are theirs to show.
+    for (const { id } of add.instances) {
+      for (const placement of placementsThrough(this.world, id)) {
+        syncPlacement(this.world, placement, writer);
+      }
     }
     // Following the source can take the head of a piston that was extended in the copy.
     this.mendPistons(cells);
@@ -577,21 +578,6 @@ interface SourceChange {
 
 function isPistonPart(block: Block): boolean {
   return block.type === 'piston' || block.type === 'piston_head';
-}
-
-/** Whether a piston (or its head) lies in the area. */
-function holdsPiston(world: ReadonlyWorld, area: Rect): boolean {
-  let found = false;
-  world.forEachInRect(
-    area.x,
-    area.y,
-    area.x + area.width - 1,
-    area.y + area.height - 1,
-    (_x, _y, block) => {
-      if (isPistonPart(block)) found = true;
-    },
-  );
-  return found;
 }
 
 function isEmptyPatch({ remove, add }: Patch): boolean {

@@ -30,6 +30,8 @@ export function refusalNotice(
       return { key: 'game.area.overlap' };
     case 'turns_source':
       return { key: 'game.area.turnsSource' };
+    case 'covers_name':
+      return { key: 'game.area.coversName' };
     case 'splits_piston':
       return { key: 'game.area.splitsPiston' };
     case 'invalid_text':

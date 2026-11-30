@@ -517,6 +517,7 @@ function commandCenter(command: Command): [number, number] {
       return [command.toX + command.area.width / 2, command.toY + command.area.height / 2];
     case 'patch':
     case 'describeModule':
+    case 'removeModule':
       // Silent (see commandSound), so where they happen does not matter.
       return [0, 0];
     default:
