@@ -35,4 +35,28 @@ describe('Camera', () => {
     expect(rect.maxX - rect.minX + 1).toBeGreaterThanOrEqual(800 / 32);
     expect(rect.maxY - rect.minY + 1).toBeGreaterThanOrEqual(600 / 32);
   });
+
+  it('reveals an area by zooming out only as far as needed, never in', () => {
+    const camera = new Camera();
+    camera.resize(1000, 600);
+    camera.setCellSize(32);
+    const inset = { top: 50, right: 50, bottom: 50, left: 50 };
+    camera.reveal({ x: 0, y: 0, width: 100, height: 10 }, inset);
+    expect(camera.cellSize).toBe(9);
+    expect(camera.center).toEqual([50, 5]);
+    camera.reveal({ x: 0, y: 0, width: 2, height: 2 }, inset);
+    expect(camera.cellSize).toBe(9);
+  });
+
+  it('reveals an area above what covers the bottom of the view', () => {
+    const camera = new Camera();
+    camera.resize(1000, 600);
+    camera.setCellSize(10);
+    camera.reveal(
+      { x: 0, y: 0, width: 10, height: 10 },
+      { top: 0, right: 0, bottom: 200, left: 0 },
+    );
+    // The free part is the top 400 px; the area's middle (5, 5) is at its middle, 200 px down.
+    expect(camera.worldToScreen(5, 5)).toEqual([500, 200]);
+  });
 });

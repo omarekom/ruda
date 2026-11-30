@@ -1,4 +1,4 @@
-import { WORLD_MAX, WORLD_MIN } from '@ruda/core';
+import { WORLD_MAX, WORLD_MIN, type Rect } from '@ruda/core';
 
 export const MIN_CELL_SIZE = 4;
 export const MAX_CELL_SIZE = 96;
@@ -7,6 +7,14 @@ export const DEFAULT_CELL_SIZE = 32;
 export const MIN_EDIT_CELL_SIZE = DEFAULT_CELL_SIZE / 4;
 /** A world with nothing built yet opens zoomed in to 300%, close enough to place the first blocks. */
 export const NEW_WORLD_CELL_SIZE = DEFAULT_CELL_SIZE * 3;
+
+/** Room in CSS pixels on each side of the view. */
+export interface Insets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
 
 export interface CellRect {
   readonly minX: number;
@@ -70,6 +78,22 @@ export class Camera {
 
   setCellSize(size: number): void {
     this.size = clamp(size, MIN_CELL_SIZE, MAX_CELL_SIZE);
+  }
+
+  /**
+   * Centres an area of cells in the part of the view left free by `inset` (CSS px kept clear on
+   * each side, e.g. under the hotbar), zooming out as far as needed to show all of it there; it
+   * never zooms in.
+   */
+  reveal(area: Rect, inset: Insets): void {
+    const freeWidth = this.width - inset.left - inset.right;
+    const freeHeight = this.height - inset.top - inset.bottom;
+    const fit = Math.min(freeWidth / area.width, freeHeight / area.height);
+    if (fit > 0) this.setCellSize(Math.min(this.size, fit));
+    // The free part's middle lies off the view's middle by half the difference of the insets.
+    const offsetX = (inset.left - inset.right) / 2 / this.size;
+    const offsetY = (inset.top - inset.bottom) / 2 / this.size;
+    this.centerOn(area.x + area.width / 2 - offsetX, area.y + area.height / 2 - offsetY);
   }
 
   /** Moves the view by a screen-space distance. */

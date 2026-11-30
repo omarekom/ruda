@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { keyHelpRows, keyLabel } from '../input/keyHelp';
+import { keyHelpSections, keyLabel } from '../input/keyHelp';
 import { scrollByKey } from '../input/scrollKeys';
 
 const { t } = useI18n();
@@ -28,14 +28,14 @@ function onKeyDown(event: KeyboardEvent): void {
     }
     return;
   }
-  if (event.key !== '?' || isTyping(event.target) || keyHelpRows.value.length === 0) return;
+  if (event.key !== '?' || isTyping(event.target) || keyHelpSections.value.length === 0) return;
   event.stopImmediatePropagation();
   event.preventDefault();
   open.value = true;
 }
 
-watch(keyHelpRows, (rows) => {
-  if (rows.length === 0) open.value = false;
+watch(keyHelpSections, (sections) => {
+  if (sections.length === 0) open.value = false;
 });
 
 onMounted(() => window.addEventListener('keydown', onKeyDown, { capture: true }));
@@ -51,13 +51,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
     @click="open = false"
   >
     <h1>{{ t('keyHelp.title') }}</h1>
-    <div ref="list" class="rows blocky-panel blocky-scroll">
-      <div v-for="[action, ...keys] in keyHelpRows" :key="action" class="row">
-        <span class="action">{{ t(`keyHelp.actions.${action}`) }}</span>
-        <span class="keys">
-          <kbd v-for="key in keys" :key="key" class="blocky-key">{{ keyLabel(t, key) }}</kbd>
-        </span>
-      </div>
+    <div
+      ref="list"
+      class="rows blocky-panel blocky-scroll"
+      :class="{ sectioned: keyHelpSections.length > 1 }"
+    >
+      <section v-for="{ section, rows } in keyHelpSections" :key="section" class="section">
+        <h2 v-if="section">{{ t(`keyHelp.sections.${section}`) }}</h2>
+        <div v-for="[action, ...keys] in rows" :key="action" class="row">
+          <span class="action">{{ t(`keyHelp.actions.${action}`) }}</span>
+          <span class="keys">
+            <kbd v-for="key in keys" :key="key" class="blocky-key">{{ keyLabel(t, key) }}</kbd>
+          </span>
+        </div>
+      </section>
     </div>
     <p class="hint">{{ t('keyHelp.close') }}</p>
   </div>
@@ -90,6 +97,26 @@ h1 {
   width: min(620px, 100%);
   max-height: 70vh;
   padding: 10px 18px;
+}
+
+/* Many keys are sorted into sections, side by side where there is room. */
+.rows.sectioned {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  align-items: start;
+  gap: 0 36px;
+  width: min(1100px, 100%);
+}
+
+.section {
+  padding-bottom: 10px;
+}
+
+h2 {
+  margin: 4px 0 4px;
+  color: #ffe14d;
+  font: 20px var(--font-pixel);
+  text-shadow: 2px 2px #000;
 }
 
 .row {

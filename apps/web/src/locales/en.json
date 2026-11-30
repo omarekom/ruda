@@ -93,7 +93,8 @@
         "building": "Building",
         "using": "Using blocks",
         "game": "Game",
-        "hotbar": "Hotbar"
+        "hotbar": "Hotbar",
+        "selecting": "Selecting and modules"
       },
       "actions": {
         "moveUp": "Move up",
@@ -115,10 +116,25 @@
         "save": "Save the world",
         "slot": "Pick a hotbar slot",
         "debug": "Debug mode",
-        "undo": "Undo (debug mode)",
-        "redo": "Redo (debug mode)",
+        "undo": "Undo",
+        "redo": "Redo",
         "pause": "Pause or resume (debug mode)",
-        "step": "One tick while paused (debug mode)"
+        "step": "One tick while paused (debug mode)",
+        "selectMode": "Selection mode or back to building",
+        "selectDrag": "Select an area while building",
+        "select": "Select an area",
+        "moveArea": "Move the selection",
+        "areaCommand": "Copy, cut, paste, rotate, make module, delete",
+        "copy": "Copy",
+        "cut": "Cut",
+        "paste": "Paste (click to place)",
+        "rotateArea": "Turn the selection or the paste",
+        "deleteArea": "Delete the selection",
+        "modules": "Modules",
+        "moduleName": "Module name: the label in its top left cell",
+        "dropArea": "Let go of the selection or the paste",
+        "resizeArea": "Resize the selection (drag an edge or a corner)",
+        "lastModule": "Take the last module again"
       },
       "keys": {
         "middleDrag": "Middle drag",
@@ -130,7 +146,8 @@
         "leftHold": "Hold left",
         "arrows": "Arrows",
         "space": "Space",
-        "delete": "Delete"
+        "delete": "Delete",
+        "shiftDrag": "Shift + left drag"
       }
     },
     "worlds": {
@@ -161,6 +178,19 @@
         "levers": "Flipping levers back"
       },
       "title": "Loading world"
+    },
+    "area": {
+      "locked": "Part of module {name}",
+      "inUse": "{name} is used {count}x – remove its copies first",
+      "containsItself": "{name} can't contain itself",
+      "tooLarge": "Too large: at most 256 × 256 cells",
+      "occupied": "Doesn't fit here",
+      "overlap": "Can't cut through a module",
+      "turnsSource": "A module's source can't be turned",
+      "splitsPiston": "The border would split a piston",
+      "copied": "Copied {width} × {height}",
+      "cut": "Cut {width} × {height}",
+      "invalidText": "A description can't hold tabs or other control characters"
     }
   },
   "debug": {
@@ -171,6 +201,10 @@
     "speed": "speed",
     "cursor": "cursor",
     "block": "block",
+    "module": "module",
+    "moduleSource": "source",
+    "moduleCopy": "copy",
+    "selection": "selection",
     "camera": "camera",
     "panels": "Debug panels",
     "panelNames": {
@@ -245,7 +279,21 @@
     "invalid_content": "The world in the file is damaged and cannot be loaded."
   },
   "hotbar": {
-    "label": "Hotbar"
+    "label": "Hotbar",
+    "commands": "Selection commands",
+    "toSelect": "Selection mode",
+    "toBuild": "Back to building",
+    "selectMode": "Selection",
+    "command": {
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste",
+      "rotate": "Rotate",
+      "module": "Make module",
+      "delete": "Delete"
+    },
+    "holdHint": "Click to place · R turns it · Esc lets go",
+    "holdModuleHint": "Click to place copies · R turns it · Esc lets go"
   },
   "blocks": {
     "power_block": "Power block",
@@ -353,7 +401,51 @@
       "redo": "Redo",
       "resume": "Back to game",
       "pause": "Pause or resume",
-      "step": "One tick while paused"
+      "step": "One tick while paused",
+      "selectMode": "Selection mode",
+      "selectDrag": "Select while building",
+      "paste": "Paste",
+      "modules": "Modules",
+      "select": "Select an area",
+      "moveArea": "Move the selection (drag it)",
+      "areaCommand": "Selection commands",
+      "copy": "Copy",
+      "cut": "Cut",
+      "rotateArea": "Turn",
+      "deleteArea": "Delete the selection",
+      "build": "Back to building",
+      "moduleCards": "Move between modules",
+      "holdModule": "Take it in hand",
+      "findModule": "Show it and all its copies",
+      "close": "Close",
+      "resizeArea": "Resize (drag an edge or a corner)",
+      "lastModule": "Last module again",
+      "nextControl": "Next button or field",
+      "dropArea": "Let go of the paste or the selection"
+    },
+    "sections": {
+      "view": "View",
+      "building": "Building",
+      "selecting": "Selecting",
+      "areaCommands": "Selection commands",
+      "modules": "Modules",
+      "game": "Game",
+      "debug": "Debug mode"
     }
+  },
+  "modules": {
+    "open": "Modules",
+    "title": "Modules",
+    "empty": "No modules yet.",
+    "how": "To make one, select an area (V, then drag) and choose Make module. Its name is the label in its top left cell.",
+    "uses": "Not used yet | Used once | Used {count}x",
+    "unnamed": "Module {id}",
+    "noneUsed": "No module taken yet: choose one with E",
+    "done": "Done",
+    "place": "Place",
+    "show": "Show in world",
+    "description": "Description",
+    "describe": "What it does, its inputs and outputs…",
+    "rename": "Click to rename"
   }
 }

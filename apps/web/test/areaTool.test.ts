@@ -1,0 +1,125 @@
+import { createBlock, moduleFragment, Simulation, type Fragment } from '@ruda/core';
+import { describe, expect, it } from 'vitest';
+import { AreaTool } from '../src/game/areaTool';
+import { clipboardFor, copyToClipboard } from '../src/game/clipboard';
+import { createHotbarState } from '../src/game/hotbar';
+
+function toolFor(simulation: Simulation): AreaTool {
+  const hotbar = createHotbarState();
+  hotbar.mode = 'select';
+  return new AreaTool({
+    world: simulation.blocks,
+    hotbar,
+    revision: () => simulation.tickCount,
+    check: (command) => simulation.check(command),
+    execute: (command) => simulation.execute(command),
+    editLabel: () => undefined,
+    notify: () => undefined,
+    cellSize: () => 32,
+    viewCenter: () => [0, 0],
+  });
+}
+
+describe('AreaTool', () => {
+  it('turns a selection with an odd difference of sides in place, without wandering off', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
+    const tool = toolFor(simulation);
+    tool.press(0.5, 0.5);
+    tool.dragTo(1.5, 0.5);
+    tool.release();
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 2, height: 1 });
+    for (let turn = 0; turn < 4; turn++) tool.rotate();
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 2, height: 1 });
+    expect(simulation.blocks.get(0, 0)).toEqual(createBlock('stone'));
+  });
+
+  it('moves an empty selection', () => {
+    const tool = toolFor(new Simulation());
+    tool.press(0.5, 0.5);
+    tool.release();
+    tool.press(0.5, 0.5);
+    tool.dragTo(3.5, 2.5);
+    tool.release();
+    expect(tool.selection).toEqual({ x: 3, y: 2, width: 1, height: 1 });
+  });
+
+  it('keeps a drag following the cursor while the view scrolls under it', () => {
+    const tool = toolFor(new Simulation());
+    tool.press(0.5, 0.5);
+    // Edge scrolling moves the world under a cursor that stays still: only hover is called.
+    tool.hover([4.5, 2.5]);
+    tool.release();
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 5, height: 3 });
+  });
+
+  it('does not move a selection when the input is taken away mid-move', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
+    const tool = toolFor(simulation);
+    tool.press(0.5, 0.5);
+    tool.release();
+    tool.press(0.5, 0.5);
+    tool.dragTo(3.5, 0.5);
+    tool.interrupt();
+    expect(simulation.blocks.get(0, 0)).toEqual(createBlock('stone'));
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+  });
+
+  it('lets go of an empty paste on a click, and throws a paste away with Delete', () => {
+    const simulation = new Simulation();
+    const tool = toolFor(simulation);
+    copyToClipboard(
+      { width: 2, height: 2, blocks: [], labels: [], instances: [] },
+      simulation.blocks,
+    );
+    tool.startPaste();
+    tool.press(0.5, 0.5);
+    expect(tool.pasting).toBe(false);
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 2, height: 2 });
+    tool.startPaste();
+    tool.run('delete');
+    expect(tool.pasting).toBe(false);
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 2, height: 2 });
+  });
+
+  it('keeps a module in hand for placing copy after copy', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
+    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    const tool = toolFor(simulation);
+    tool.startModule(1);
+    tool.press(3.5, 0.5);
+    tool.release();
+    tool.press(5.5, 0.5);
+    tool.release();
+    expect(tool.holdingModule).toBe(true);
+    expect([...simulation.blocks.instances]).toHaveLength(2);
+    expect(tool.selection).toBeUndefined();
+    tool.cancel();
+    expect(tool.pasting).toBe(false);
+  });
+
+  it('leaves the clipboard alone when cutting is refused', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
+    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    const fragment = moduleFragmentOf(simulation);
+    simulation.execute({ kind: 'paste', x: 3, y: 0, fragment });
+    const before = { width: 7, height: 7, blocks: [], labels: [], instances: [] };
+    copyToClipboard(before, simulation.blocks);
+    const tool = toolFor(simulation);
+    tool.press(0.5, 0.5);
+    tool.release();
+    // The source is used by a copy, so it cannot be cut away.
+    tool.run('cut');
+    expect(clipboardFor(simulation.blocks)).toBe(before);
+    expect(simulation.blocks.get(0, 0)).toEqual(createBlock('stone'));
+  });
+});
+
+function moduleFragmentOf(simulation: Simulation): Fragment {
+  const fragment = moduleFragment(simulation.blocks, 1);
+  if (!fragment) throw new Error('No module');
+  return fragment;
+}

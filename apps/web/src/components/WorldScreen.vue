@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HISTORY_LIMIT, serializeWorld, Simulation } from '@ruda/core';
+import { HISTORY_LIMIT, moduleName, serializeWorld, Simulation, type Refusal } from '@ruda/core';
 import {
   computed,
   onBeforeUnmount,
@@ -13,10 +13,11 @@ import {
 import { useI18n } from 'vue-i18n';
 import { sound } from '../audio/sound';
 import { Game, type LabelPlacement } from '../game/game';
-import { createHotbarState } from '../game/hotbar';
+import { createHotbarState, type HotbarSpan } from '../game/hotbar';
 import type { OpenWorld } from '../game/openWorld';
 import type { Notice } from '../game/notice';
-import { useKeyHelp, type KeyRow } from '../input/keyHelp';
+import { refusalNotice } from '../game/refusals';
+import { useKeyHelp, type KeyRow, type KeySection } from '../input/keyHelp';
 import { NEW_WORLD_CELL_SIZE } from '../renderer/camera';
 import type { WorldStore } from '../storage/worldStore';
 import { worldSkin } from '../theme';
@@ -24,28 +25,90 @@ import ConfirmDialog from './ConfirmDialog.vue';
 import DebugHud from './DebugHud.vue';
 import GameHud from './GameHud.vue';
 import LabelEditor from './LabelEditor.vue';
+import ModulesPanel from './ModulesPanel.vue';
 
 const AUTOSAVE_INTERVAL_MS = 30_000;
-const GAME_KEYS: readonly KeyRow[] = [
-  ['move', 'WASD', 'arrows'],
-  ['use', 'space'],
-  ['break', 'delete'],
-  ['zoom', '+', '−'],
-  ['turn', 'R'],
-  ['label', 'T'],
-  ['slot', '1–9', '0'],
-  ['menu', 'Esc'],
-  ['save', 'Ctrl+S'],
-  ['debug', '/'],
-  ['help', '?'],
+const VIEW_KEYS: KeySection = {
+  section: 'view',
+  rows: [
+    ['move', 'WASD', 'arrows'],
+    ['zoom', '+', '−'],
+  ],
+};
+const MODULE_KEYS: KeySection = {
+  section: 'modules',
+  rows: [
+    ['modules', 'E'],
+    ['lastModule', 'Shift+E'],
+  ],
+};
+const GAME_SECTION: KeySection = {
+  section: 'game',
+  rows: [
+    ['undo', 'Z'],
+    ['redo', 'Shift+Z'],
+    ['save', 'Ctrl+S'],
+    ['debug', '/'],
+    ['help', '?'],
+  ],
+};
+const BUILD_KEYS: readonly KeySection[] = [
+  VIEW_KEYS,
+  {
+    section: 'building',
+    rows: [
+      ['use', 'space'],
+      ['break', 'delete'],
+      ['turn', 'R'],
+      ['label', 'T'],
+      ['slot', '1–9', '0'],
+    ],
+  },
+  {
+    section: 'selecting',
+    rows: [
+      ['selectMode', 'V'],
+      ['selectDrag', 'shiftDrag'],
+      ['paste', 'Ctrl+V'],
+    ],
+  },
+  MODULE_KEYS,
+  { ...GAME_SECTION, rows: [...GAME_SECTION.rows, ['menu', 'Esc']] },
 ];
-const DEBUG_KEYS: readonly KeyRow[] = [
-  ['pause', 'P'],
-  ['step', '.'],
-  ['panels', 'I', 'C', 'M'],
-  ['undo', 'Z'],
-  ['redo', 'Shift+Z'],
+const SELECT_KEYS: readonly KeySection[] = [
+  VIEW_KEYS,
+  {
+    section: 'selecting',
+    rows: [
+      ['select', 'leftDrag'],
+      ['moveArea', 'leftDrag'],
+      ['resizeArea', 'leftDrag'],
+      ['build', 'V'],
+      ['dropArea', 'Esc'],
+    ],
+  },
+  {
+    section: 'areaCommands',
+    rows: [
+      ['areaCommand', '1–6'],
+      ['copy', 'Ctrl+C'],
+      ['cut', 'Ctrl+X'],
+      ['paste', 'Ctrl+V'],
+      ['rotateArea', 'R'],
+      ['deleteArea', 'delete'],
+    ],
+  },
+  MODULE_KEYS,
+  GAME_SECTION,
 ];
+const DEBUG_KEYS: KeySection = {
+  section: 'debug',
+  rows: [
+    ['pause', 'P'],
+    ['step', '.'],
+    ['panels', 'I', 'C', 'M'],
+  ],
+};
 const MENU_KEYS: readonly KeyRow[] = [
   ['buttons', 'arrows'],
   ['volume', '←', '→'],
@@ -72,6 +135,7 @@ const notice = ref<Notice>();
 /** Whether the player is asked about unsaved changes before leaving for the start screen. */
 const leaving = ref(false);
 const menuOpen = ref(false);
+const modulesOpen = ref(false);
 const debugOn = ref(false);
 /** Debug mode's own control over time; without it the game runs at normal speed. */
 const debugPaused = ref(false);
@@ -89,12 +153,13 @@ let autosaveTimer: ReturnType<typeof setInterval> | undefined;
 const paused = computed(() => menuOpen.value || (debugOn.value && debugPaused.value));
 const speed = computed(() => (debugOn.value ? debugSpeed.value : 1));
 const inputEnabled = computed(
-  () => !menuOpen.value && !leaving.value && editingLabel.value === undefined,
+  () => !menuOpen.value && !modulesOpen.value && !leaving.value && editingLabel.value === undefined,
 );
 
 useKeyHelp(() => {
   if (menuOpen.value) return MENU_KEYS;
-  return debugOn.value ? [...GAME_KEYS, ...DEBUG_KEYS] : GAME_KEYS;
+  const keys = hotbar.mode === 'select' ? SELECT_KEYS : BUILD_KEYS;
+  return debugOn.value ? [...keys, DEBUG_KEYS] : keys;
 });
 
 watch(worldSkin, (next) => game.value?.setSkin(next));
@@ -108,10 +173,15 @@ watch(inputEnabled, (next) => game.value?.setInputEnabled(next));
 
 /** Kept here too, since the hotbar can report before the game exists. */
 let bottomEdgeGap: readonly [number, number] | undefined;
+let hotbarSpan: HotbarSpan | undefined;
 
-function onHotbarSpan([left, right]: readonly [number, number]): void {
-  bottomEdgeGap = [left - HOTBAR_EDGE_MARGIN_PX, right + HOTBAR_EDGE_MARGIN_PX];
-  if (game.value) game.value.bottomEdgeGap = bottomEdgeGap;
+function onHotbarSpan(span: HotbarSpan): void {
+  hotbarSpan = span;
+  bottomEdgeGap = [span.left - HOTBAR_EDGE_MARGIN_PX, span.right + HOTBAR_EDGE_MARGIN_PX];
+  if (game.value) {
+    game.value.bottomEdgeGap = bottomEdgeGap;
+    game.value.hotbarTop = span.top;
+  }
 }
 
 /** Turning debug mode off returns time to normal. */
@@ -145,6 +215,25 @@ function undoOrRedo(action: 'undo' | 'redo'): void {
   } else {
     showNotice('game.history.undoNothing', { warning: true });
   }
+}
+
+function nameOf(module: number): string {
+  return moduleName(simulation.blocks, module) ?? t('modules.unnamed', { id: module });
+}
+
+function onRefused(refusal: Refusal): void {
+  const message = refusalNotice(refusal, nameOf);
+  if (message) showNotice(message.key, { ...message, warning: true });
+}
+
+/** Esc first lets go of what selection mode holds; only then does it open the menu. */
+function consumeEscape(): boolean {
+  return game.value?.escape() ?? false;
+}
+
+function holdModule(module: number): void {
+  modulesOpen.value = false;
+  game.value?.holdModule(module);
 }
 
 function startLabelEdit(x: number, y: number, text: string): void {
@@ -214,8 +303,8 @@ async function onLeaveChoice(choice: 'save' | 'discard' | 'cancel'): Promise<voi
 }
 
 /**
- * Undo and redo keys, only in debug mode: Z or Ctrl+Z undoes, Shift+Z or Ctrl+Shift+Z
- * redoes. Read from the typed letter, so they follow the keyboard layout.
+ * Undo and redo keys: Z or Ctrl+Z undoes, Shift+Z or Ctrl+Shift+Z redoes. Read from the typed
+ * letter, so they follow the keyboard layout.
  */
 function historyAction(event: KeyboardEvent): 'undo' | 'redo' | undefined {
   if (event.altKey || event.key.toLowerCase() !== 'z') return undefined;
@@ -224,7 +313,7 @@ function historyAction(event: KeyboardEvent): 'undo' | 'redo' | undefined {
 
 function onKeyDown(event: KeyboardEvent): void {
   const typing = event.target instanceof HTMLInputElement;
-  const action = debugOn.value && inputEnabled.value && !typing ? historyAction(event) : undefined;
+  const action = inputEnabled.value && !typing ? historyAction(event) : undefined;
   if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') {
     event.preventDefault();
     void save();
@@ -234,7 +323,16 @@ function onKeyDown(event: KeyboardEvent): void {
   } else if (event.key === '/' && inputEnabled.value && !typing) {
     event.preventDefault();
     toggleDebug();
+  } else if (isModulesKey(event) && inputEnabled.value && !typing) {
+    event.preventDefault();
+    if (!event.shiftKey) modulesOpen.value = true;
+    else if (!game.value?.holdLastModule()) showNotice('modules.noneUsed', { warning: true });
   }
+}
+
+function isModulesKey(event: KeyboardEvent): boolean {
+  const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat;
+  return plain && event.code === 'KeyE';
 }
 
 function onBeforeUnload(event: BeforeUnloadEvent): void {
@@ -252,13 +350,19 @@ onMounted(() => {
     hotbar,
     simulation,
     worldSkin.value,
-    { edit: onEdit, editLabel: startLabelEdit },
+    {
+      edit: onEdit,
+      editLabel: startLabelEdit,
+      refused: onRefused,
+      notify: (key, values) => showNotice(key, { values }),
+    },
     sound,
   );
   if (simulation.blocks.blockCount === 0) game.value.camera.setCellSize(NEW_WORLD_CELL_SIZE);
   game.value.paused = paused.value;
   game.value.speed = speed.value;
   game.value.bottomEdgeGap = bottomEdgeGap;
+  game.value.hotbarTop = hotbarSpan?.top;
   game.value.start();
   autosaveTimer = setInterval(() => void autosave(), AUTOSAVE_INTERVAL_MS);
   window.addEventListener('keydown', onKeyDown);
@@ -299,12 +403,24 @@ onBeforeUnmount(() => {
     <GameHud
       :hotbar="hotbar"
       :notice="notice"
-      :blocked="leaving"
+      :blocked="leaving || modulesOpen"
       :debug-on="debugOn"
+      :consume-escape="consumeEscape"
+      @mode="(mode) => game && (game.mode = mode)"
+      @slot="(index) => game?.chooseSlot(index)"
+      @command="(command) => game?.runAreaCommand(command)"
+      @modules="modulesOpen = true"
       @menu="(open) => (menuOpen = open)"
       @debug="toggleDebug"
       @start="leave"
       @hotbar-span="onHotbarSpan"
+    />
+    <ModulesPanel
+      v-if="modulesOpen && game"
+      :game="game"
+      :skin="worldSkin"
+      @hold="holdModule"
+      @close="modulesOpen = false"
     />
     <ConfirmDialog
       v-if="leaving"

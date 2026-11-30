@@ -77,6 +77,26 @@ const SECTIONS: readonly (readonly [
       ['redo', 'Shift+Z'],
     ],
   ],
+  [
+    'selecting',
+    [
+      ['selectMode', 'V'],
+      ['select', 'leftDrag'],
+      ['selectDrag', 'shiftDrag'],
+      ['moveArea', 'leftDrag'],
+      ['resizeArea', 'leftDrag'],
+      ['areaCommand', '1–6'],
+      ['copy', 'Ctrl+C'],
+      ['cut', 'Ctrl+X'],
+      ['paste', 'Ctrl+V'],
+      ['rotateArea', 'R'],
+      ['deleteArea', 'delete'],
+      ['dropArea', 'Esc', 'rightClick'],
+      ['modules', 'E'],
+      ['lastModule', 'Shift+E'],
+      ['moduleName', 'T'],
+    ],
+  ],
   ['hotbar', [['slot', '1–9', '0']]],
 ];
 </script>

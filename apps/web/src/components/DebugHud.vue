@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BlockType } from '@ruda/core';
+import { moduleName, type BlockType, type Rect } from '@ruda/core';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Game } from '../game/game';
@@ -52,6 +52,9 @@ const rate = ref(0);
 const cell = shallowRef<readonly [number, number]>();
 const inspection = shallowRef<Inspection>();
 const camera = ref({ x: 0, y: 0, zoom: 100 });
+const selection = shallowRef<Rect>();
+/** The module the cell under the cursor belongs to, as text. */
+const moduleText = ref('–');
 const counts = shallowRef<readonly (readonly [BlockType, number])[]>([]);
 const total = ref(0);
 const minimap = useTemplateRef<HTMLCanvasElement>('minimap');
@@ -68,6 +71,11 @@ function refreshInfo(): void {
   cell.value = game.hoveredCell();
   const block = cell.value && game.blocks.get(...cell.value);
   inspection.value = cell.value && block && inspect(...cell.value, block, game.power);
+  selection.value = game.selection;
+  const owner = cell.value && game.moduleAt(...cell.value);
+  moduleText.value = owner
+    ? `${moduleName(game.blocks, owner.module) ?? t('modules.unnamed', { id: owner.module })} · #${owner.module} · ${t(owner.source ? 'debug.moduleSource' : 'debug.moduleCopy')}`
+    : '–';
   const [x, y] = game.camera.center;
   camera.value = { x, y, zoom: Math.round((game.camera.cellSize / DEFAULT_CELL_SIZE) * 100) };
 }
@@ -185,6 +193,16 @@ onBeforeUnmount(() => {
       </dd>
       <dt>{{ t('debug.block') }}</dt>
       <dd>{{ blockText }}</dd>
+      <dt>{{ t('debug.module') }}</dt>
+      <dd>{{ moduleText }}</dd>
+      <dt>{{ t('debug.selection') }}</dt>
+      <dd>
+        <template v-if="selection"
+          >{{ selection.width }} × {{ selection.height }}
+          <span class="muted">· x {{ selection.x }} y {{ selection.y }}</span></template
+        >
+        <template v-else>–</template>
+      </dd>
       <dt>{{ t('debug.camera') }}</dt>
       <dd>
         x {{ camera.x.toFixed(1) }} y {{ camera.y.toFixed(1) }}

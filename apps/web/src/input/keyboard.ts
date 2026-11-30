@@ -1,4 +1,4 @@
-import { rotateHeld, selectSlot, slotForKey, type HotbarState } from '../game/hotbar';
+import { slotForKey } from '../game/hotbar';
 
 const PAN_KEYS: Readonly<Record<string, readonly [number, number]>> = {
   KeyW: [0, -1],
@@ -31,19 +31,31 @@ export interface KeyboardActions {
   readonly secondary: () => void;
   /** T: writes or edits the label at the cursor. */
   readonly editLabel: () => void;
+  /** 1–9 and 0: a hotbar slot, by its index. */
+  readonly slot: (index: number) => void;
+  /** R: turns the held block, or in selection mode the area. */
+  readonly rotate: () => void;
+  /** V: switches between building and selecting. */
+  readonly toggleMode: () => void;
+  /** Ctrl+C, Ctrl+X, Ctrl+V. */
+  readonly clipboard: (action: 'copy' | 'cut' | 'paste') => void;
 }
+
+const CLIPBOARD_KEYS: Readonly<Record<string, 'copy' | 'cut' | 'paste'>> = {
+  KeyC: 'copy',
+  KeyX: 'cut',
+  KeyV: 'paste',
+};
 
 /**
  * Tracks held pan keys and handles hotbar shortcuts (0–9, R), the zoom keys (+, −), the
- * mouse button aliases (Space, Delete) and the label key (T).
+ * mouse button aliases (Space, Delete), the label key (T), the mode key (V) and the
+ * clipboard keys (Ctrl+C, Ctrl+X, Ctrl+V).
  */
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
 
-  constructor(
-    private readonly hotbar: HotbarState,
-    private readonly actions: KeyboardActions,
-  ) {}
+  constructor(private readonly actions: KeyboardActions) {}
 
   attach(): void {
     window.addEventListener('keydown', this.onKeyDown);
@@ -71,6 +83,12 @@ export class KeyboardInput {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const clipboard = CLIPBOARD_KEYS[event.code];
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && clipboard) {
+      event.preventDefault();
+      if (!event.repeat) this.actions.clipboard(clipboard);
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Space') {
       // Also keeps Space from pressing a focused button, such as the last hotbar slot clicked.
@@ -100,8 +118,15 @@ export class KeyboardInput {
       return;
     }
     const digit = /^Digit([0-9])$/.exec(event.code)?.[1];
-    if (digit) selectSlot(this.hotbar, slotForKey(Number(digit)));
-    else if (event.code === 'KeyR' && !event.repeat) rotateHeld(this.hotbar);
+    if (digit) {
+      // A command may open the label editor at once, and the digit must not be typed into it.
+      event.preventDefault();
+      if (!event.repeat) this.actions.slot(slotForKey(Number(digit)));
+    } else if (event.code === 'KeyR' && !event.repeat) {
+      this.actions.rotate();
+    } else if (event.code === 'KeyV' && !event.repeat) {
+      this.actions.toggleMode();
+    }
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {

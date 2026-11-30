@@ -31,7 +31,19 @@ export function commandSound(
     case 'interact':
       return after && interactionSound(after);
     case 'label':
+    case 'makeModule':
       return { sound: 'label', pitch: 1 };
+    case 'paste':
+    case 'moveArea':
+      return { sound: 'place', pitch: 1 };
+    case 'removeArea':
+      return { sound: 'break', pitch: 1 };
+    case 'patch':
+      // Only undo and redo come down to patches, and they are silent.
+      return undefined;
+    case 'describeModule':
+      // Typed in the modules panel, away from the world.
+      return undefined;
   }
 }
 

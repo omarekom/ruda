@@ -1,8 +1,16 @@
 import {
   History,
+  instanceAt,
+  placementsOf,
+  rotatedSize,
+  isCellCommand,
   isInteractive,
+  sourceAt,
+  type Block,
   type Command,
   type ReadonlyWorld,
+  type Rect,
+  type Refusal,
   type Simulation,
 } from '@ruda/core';
 import type { SoundOutput } from '../audio/soundEngine';
@@ -15,10 +23,23 @@ import { Renderer } from '../renderer/renderer';
 import type { PowerState } from '../renderer/lighting';
 import type { Skin } from '../renderer/skins/skin';
 import { CircuitSounds, commandSound, crowdGain, stereoPan, zoomGain } from './gameSounds';
-import type { HotbarState } from './hotbar';
+import { AreaTool } from './areaTool';
+import {
+  AREA_COMMANDS,
+  rotateHeld,
+  selectSlot,
+  type AreaCommandName,
+  type EditMode,
+  type HotbarState,
+} from './hotbar';
 import { MAX_SPEED, TickLoop } from './tickLoop';
 
 const PAN_SPEED_PX_PER_S = 700;
+/** How long the copies of a module flash when they are shown. */
+const BLINK_MS = 1600;
+const BLINK_PERIOD_MS = 400;
+/** Room left around a module and its copies when they are shown. */
+const SHOW_MARGIN_PX = 80;
 
 /** What the game tells its screen. */
 export interface GameEvents {
@@ -26,6 +47,10 @@ export interface GameEvents {
   readonly edit: () => void;
   /** The player asked to write a new label in the cell or to edit the one starting there. */
   readonly editLabel: (x: number, y: number, text: string) => void;
+  /** A player command could not be done, and why. */
+  readonly refused: (refusal: Refusal) => void;
+  /** A short confirmation to flash, as an i18n key and its values. */
+  readonly notify: (key: string, values: Readonly<Record<string, number>>) => void;
 }
 
 /** Where the label editor sits on the screen (CSS px), to cover the label it edits. */
@@ -50,10 +75,17 @@ export class Game {
   private inputAttached = false;
   /** The cell of the label being edited, hidden from the canvas while its editor is open. */
   private editingLabel: readonly [number, number] | undefined;
+  private readonly areas: AreaTool;
+  /** Counts edits and ticks, so checks of the world can be cached between them. */
+  private revision = 0;
+  private blink: { readonly module: number; readonly until: number } | undefined;
+  private cursor = '';
+  /** The module last taken in hand, which Shift+E takes again. */
+  private lastModule: number | undefined;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    hotbar: HotbarState,
+    private readonly hotbar: HotbarState,
     private readonly simulation: Simulation,
     skin: Skin,
     private readonly events: GameEvents,
@@ -61,6 +93,17 @@ export class Game {
   ) {
     this.renderer = new Renderer(canvas, this.camera, skin);
     this.history = new History(simulation);
+    this.areas = new AreaTool({
+      world: simulation.blocks,
+      hotbar,
+      revision: () => this.revision,
+      check: (command) => simulation.check(command),
+      execute: (command) => this.execute(command),
+      editLabel: (x, y, text) => this.events.editLabel(x, y, text),
+      notify: (key, values) => this.events.notify(key, values),
+      cellSize: () => this.camera.cellSize,
+      viewCenter: () => this.camera.center,
+    });
     this.pointer = new PointerInput(canvas, this.camera, hotbar, {
       execute: (command) => this.execute(command),
       isInteractiveAt: (x, y) => {
@@ -69,18 +112,42 @@ export class Game {
       },
       destroyAt: (sx, sy) => this.destroyAt(sx, sy),
       editLabelAt: (sx, sy) => this.requestLabelEdit(sx, sy),
+      selecting: () => this.areaInput,
+      areaPress: (wx, wy) => {
+        // Shift + drag while building selects; a module in hand is placed without switching.
+        if (!this.areas.pasting) this.mode = 'select';
+        this.areas.press(wx, wy);
+      },
+      areaDrag: (x, y) => this.areas.dragTo(x, y),
+      areaRelease: () => this.areas.release(),
+      areaInterrupt: () => this.areas.interrupt(),
+      areaCancel: () => this.areas.cancel(),
     });
-    this.keyboard = new KeyboardInput(hotbar, {
+    this.keyboard = new KeyboardInput({
       zoomBy: (factor) => {
         const [width, height] = this.camera.viewSize;
         this.camera.zoomAt(width / 2, height / 2, factor);
       },
       primary: () => this.pointer.primaryClick(),
-      secondary: () => this.pointer.secondary(),
+      secondary: () => {
+        if (hotbar.mode === 'select') this.areas.run('delete');
+        else this.pointer.secondary();
+      },
       editLabel: () => {
         const cursor = this.pointer.cursorPosition;
         if (cursor) this.requestLabelEdit(...cursor);
       },
+      slot: (index) => {
+        const command = AREA_COMMANDS[index];
+        if (hotbar.mode === 'build') this.chooseSlot(index);
+        else if (command) this.runAreaCommand(command);
+      },
+      rotate: () => {
+        if (this.areaInput) this.areas.rotate();
+        else rotateHeld(hotbar);
+      },
+      toggleMode: () => (this.mode = hotbar.mode === 'build' ? 'select' : 'build'),
+      clipboard: (action) => this.runAreaCommand(action),
     });
     this.loop = new TickLoop(
       () => this.tick(),
@@ -152,6 +219,9 @@ export class Game {
     this.loop.speed = speed;
   }
 
+  /** Where the hotbar's top edge lies on the canvas (CSS px); nothing is shown under it. */
+  hotbarTop: number | undefined;
+
   /** The part of the bottom edge (left, right in canvas pixels) where edge scrolling is off. */
   set bottomEdgeGap(gap: readonly [number, number] | undefined) {
     this.pointer.bottomEdgeGap = gap;
@@ -165,6 +235,125 @@ export class Game {
   /** The cell under the mouse cursor, if it is over the world. */
   hoveredCell(): readonly [number, number] | undefined {
     return this.pointer.overlay().hover;
+  }
+
+  get mode(): EditMode {
+    return this.hotbar.mode;
+  }
+
+  /** Switching to building lets go of the selection and anything in hand. */
+  set mode(mode: EditMode) {
+    if (mode === this.hotbar.mode) return;
+    this.hotbar.mode = mode;
+    if (mode === 'build') this.areas.reset();
+  }
+
+  /** Runs a command of selection mode, switching to it first (Ctrl+V works while building). */
+  runAreaCommand(command: AreaCommandName): void {
+    if (!this.hotbar.available[command]) return;
+    this.mode = 'select';
+    this.areas.run(command);
+  }
+
+  /**
+   * Takes the module in hand, in either mode: every click places a copy, until it is let go
+   * of (Esc, the right button, or choosing a block).
+   */
+  holdModule(module: number): void {
+    this.lastModule = module;
+    this.areas.startModule(module);
+  }
+
+  /** Chooses a block in the hotbar, letting go of a module in hand. */
+  chooseSlot(index: number): void {
+    if (this.areas.holdingModule) this.areas.cancel();
+    selectSlot(this.hotbar, index);
+  }
+
+  /** The left button works on areas: in selection mode, or with something in hand to place. */
+  private get areaInput(): boolean {
+    return this.hotbar.mode === 'select' || this.areas.pasting;
+  }
+
+  /** Takes the module last taken in hand again; false if there is none (or it was deleted). */
+  holdLastModule(): boolean {
+    if (this.lastModule === undefined || !this.simulation.blocks.module(this.lastModule))
+      return false;
+    this.holdModule(this.lastModule);
+    return true;
+  }
+
+  /**
+   * Esc: drops what is in hand, or else the selection, staying in selection mode; false if
+   * there was nothing to let go of, so Esc can open the menu.
+   */
+  escape(): boolean {
+    return this.areaInput && this.areas.cancel();
+  }
+
+  /** The selected rectangle, if any. */
+  get selection(): Rect | undefined {
+    return this.areas.selection;
+  }
+
+  /** The module the cell belongs to: as part of its source, or of a copy. */
+  moduleAt(
+    x: number,
+    y: number,
+  ): { readonly module: number; readonly source: boolean } | undefined {
+    const instance = instanceAt(this.simulation.blocks, x, y);
+    if (instance) return { module: instance.module, source: false };
+    const source = sourceAt(this.simulation.blocks, x, y);
+    return source && { module: source.id, source: true };
+  }
+
+  /** Shows the module's source and every copy of it at once, and makes them flash. */
+  showModule(module: number): void {
+    const world = this.simulation.blocks;
+    const source = world.module(module);
+    if (!source) return;
+    let [left, top, right, bottom] = [
+      source.x,
+      source.y,
+      source.x + source.width,
+      source.y + source.height,
+    ];
+    for (const placement of placementsOf(world, module)) {
+      const [width, height] = rotatedSize(placement.width, placement.height, placement.rotation);
+      left = Math.min(left, placement.x);
+      top = Math.min(top, placement.y);
+      right = Math.max(right, placement.x + width);
+      bottom = Math.max(bottom, placement.y + height);
+    }
+    const [, viewHeight] = this.camera.viewSize;
+    // The hotbar covers the bottom of the view, so what is shown stays above it.
+    const underHotbar = this.hotbarTop === undefined ? 0 : viewHeight - this.hotbarTop;
+    this.camera.reveal(
+      { x: left, y: top, width: right - left, height: bottom - top },
+      {
+        top: SHOW_MARGIN_PX,
+        right: SHOW_MARGIN_PX,
+        bottom: Math.max(SHOW_MARGIN_PX, underHotbar + SHOW_MARGIN_PX / 2),
+        left: SHOW_MARGIN_PX,
+      },
+    );
+    this.flashModule(module);
+  }
+
+  /** Renames the module: its name is the label in the top left cell of its source. */
+  renameModule(module: number, name: string): boolean {
+    const source = this.simulation.blocks.module(module);
+    return source !== undefined && this.setLabel(source.x, source.y, name);
+  }
+
+  /** Sets the module's description; an empty text removes it. */
+  describeModule(module: number, text: string): boolean {
+    return this.execute({ kind: 'describeModule', module, text });
+  }
+
+  /** Makes the module's areas flash for a moment, to show where it is used. */
+  flashModule(module: number): void {
+    this.blink = { module, until: performance.now() + BLINK_MS };
   }
 
   /** Reverses the latest edit; false if there is nothing to undo. */
@@ -213,19 +402,31 @@ export class Game {
     if (label) this.setLabel(...label, '');
   }
 
-  /** Edits the label at a screen point, or else starts a new one in the cell there. */
+  /**
+   * Edits the label at a screen point, or else starts a new one in the cell there. Labels of a
+   * module's copy are locked, which is said at once instead of after typing.
+   */
   private requestLabelEdit(sx: number, sy: number): void {
     const [x, y] = this.renderer.labelAt(sx, sy) ?? this.camera.cellAt(sx, sy);
-    this.events.editLabel(x, y, this.simulation.blocks.label(x, y) ?? '');
+    const refusal = this.simulation.check({ kind: 'label', x, y, text: '' });
+    if (refusal) this.events.refused(refusal);
+    else this.events.editLabel(x, y, this.simulation.blocks.label(x, y) ?? '');
   }
 
   private execute(command: Command): boolean {
-    const { x, y } = command;
-    const before = this.simulation.blocks.get(x, y);
+    const refusal = this.simulation.check(command);
+    if (refusal) {
+      this.events.refused(refusal);
+      if (refusal.reason === 'in_use') this.flashModule(refusal.module);
+      return false;
+    }
+    const cellAt = (): Block | undefined =>
+      isCellCommand(command) ? this.simulation.blocks.get(command.x, command.y) : undefined;
+    const before = cellAt();
     const applied = this.afterEdit(this.history.execute(command));
-    const cellSound = applied && commandSound(command, before, this.simulation.blocks.get(x, y));
+    const cellSound = applied && commandSound(command, before, cellAt());
     if (cellSound) {
-      const [sx] = this.camera.worldToScreen(x + 0.5, y + 0.5);
+      const [sx] = this.camera.worldToScreen(...commandCenter(command));
       this.sound.play(cellSound.sound, {
         pitch: cellSound.pitch,
         pan: stereoPan(sx, this.camera.viewSize[0]),
@@ -236,6 +437,7 @@ export class Game {
 
   private tick(): void {
     this.simulation.step();
+    this.revision++;
     // At max speed a circuit would only buzz, so it stays silent; the player's edits still sound.
     if (this.loop.speed !== MAX_SPEED) {
       this.circuitSounds.gather(this.simulation.recentChanges, this.camera.visibleCells());
@@ -256,10 +458,27 @@ export class Game {
 
   private afterEdit(applied: boolean): boolean {
     if (applied) {
+      this.revision++;
+      this.areas.refresh();
       this.renderer.invalidate();
       this.events.edit();
     }
     return applied;
+  }
+
+  /** The browser rewrites cursor values, so the last one set is remembered instead of read back. */
+  private setCursor(cursor: string): void {
+    if (this.cursor === cursor) return;
+    this.cursor = cursor;
+    this.canvas.style.cursor = cursor;
+  }
+
+  private blinkingModule(): number | undefined {
+    const now = performance.now();
+    if (!this.blink || now > this.blink.until) return undefined;
+    return Math.floor((this.blink.until - now) / BLINK_PERIOD_MS) % 2 === 0
+      ? this.blink.module
+      : undefined;
   }
 
   private frame(dtMs: number, tickProgress: number): void {
@@ -270,7 +489,37 @@ export class Game {
     const dy = Math.sign(ky + ey);
     if (dx || dy) this.camera.panBy(dx * distance, dy * distance);
     this.playCircuitSounds();
-    const overlay = { ...this.pointer.overlay(), editingLabel: this.editingLabel };
+    const pointer = this.pointer.overlay();
+    const point = this.pointer.aimedPoint();
+    this.areas.hover(point);
+    this.setCursor(this.areaInput ? this.areas.cursorAt(point) : 'crosshair');
+    const overlay = {
+      ...pointer,
+      // In selection mode the mouse cursor tells what a press does; a cell frame would only clutter.
+      hover: this.areaInput ? undefined : pointer.hover,
+      editingLabel: this.editingLabel,
+      area: this.areas.overlay(dtMs),
+      blinking: this.blinkingModule(),
+    };
     this.renderer.drawIfChanged(this.simulation, overlay, tickProgress);
+  }
+}
+
+/** Where a command happens, for placing its sound left or right: a cell's or an area's middle. */
+function commandCenter(command: Command): [number, number] {
+  switch (command.kind) {
+    case 'paste':
+      return [command.x + command.fragment.width / 2, command.y + command.fragment.height / 2];
+    case 'removeArea':
+    case 'makeModule':
+      return [command.area.x + command.area.width / 2, command.area.y + command.area.height / 2];
+    case 'moveArea':
+      return [command.toX + command.area.width / 2, command.toY + command.area.height / 2];
+    case 'patch':
+    case 'describeModule':
+      // Silent (see commandSound), so where they happen does not matter.
+      return [0, 0];
+    default:
+      return [command.x + 0.5, command.y + 0.5];
   }
 }

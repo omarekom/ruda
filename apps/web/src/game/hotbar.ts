@@ -31,14 +31,52 @@ export function slotForKey(digit: number): number {
   return digit === 0 ? 9 : digit - 1;
 }
 
+/** Where the hotbar lies over the canvas, in CSS pixels: its left and right edges and its top. */
+export interface HotbarSpan {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+}
+
+/** Building places blocks; selecting works on areas, and the hotbar holds commands instead. */
+export type EditMode = 'build' | 'select';
+
+/** The commands of selection mode, in hotbar order; Delete comes last, away from the others. */
+export const AREA_COMMANDS = ['copy', 'cut', 'paste', 'rotate', 'module', 'delete'] as const;
+export type AreaCommandName = (typeof AREA_COMMANDS)[number];
+
 /** UI state of the hotbar; shared by the Vue panel and the canvas input handlers. */
 export interface HotbarState {
   selected: number;
   facing: Direction;
+  mode: EditMode;
+  /** Which commands can be used right now; the others are greyed out. */
+  available: Record<AreaCommandName, boolean>;
+  /** The latest command run, to pop up its name; `at` tells repeats apart. */
+  ran: { readonly command: AreaCommandName; readonly at: number } | undefined;
+  /**
+   * What is in hand, waiting for a click to place it: a paste (placed once) or a module (placed
+   * again with every click, in either mode).
+   */
+  holding: 'paste' | 'module' | undefined;
 }
 
 export function createHotbarState(): HotbarState {
-  return { selected: 0, facing: Direction.North };
+  return {
+    selected: 0,
+    facing: Direction.North,
+    mode: 'build',
+    available: {
+      copy: false,
+      cut: false,
+      paste: false,
+      rotate: false,
+      module: false,
+      delete: false,
+    },
+    ran: undefined,
+    holding: undefined,
+  };
 }
 
 export function selectedType(state: HotbarState): BlockType {

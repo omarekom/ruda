@@ -2,15 +2,27 @@ import {
   Axis,
   cellKey,
   DIRECTIONS,
+  rectContains,
   sameBlock,
   wireAttaches,
   type Block,
   type BlockMove,
+  type Fragment,
   type ReadonlyWorld,
+  type Rect,
   type Simulation,
   WORLD_MAX,
   WORLD_MIN,
 } from '@ruda/core';
+import {
+  drawBlockedGhost,
+  drawGhostFrame,
+  drawModuleFrames,
+  drawModuleTints,
+  drawHoverArea,
+  drawSelection,
+  type Edges,
+} from './areas';
 import type { Camera } from './camera';
 import {
   lightOf,
@@ -35,6 +47,8 @@ const LIGHT_BUFFER_PX = 4;
 const GHOST_ALPHA = 0.5;
 const HOLD_RING_RADIUS = 14;
 const HOLD_RING_WIDTH = 4;
+/** How fast the selection's marching ants walk, in ms per pixel. */
+const ANTS_MS_PER_PX = 60;
 
 interface ShownBlock {
   readonly x: number;
@@ -52,6 +66,68 @@ export interface Overlay {
     { readonly sx: number; readonly sy: number; readonly progress: number } | undefined;
   /** The cell of the label being edited, which the editor shows instead. */
   readonly editingLabel?: readonly [number, number] | undefined;
+  readonly area?: AreaOverlay | undefined;
+  /** A module whose areas flash, e.g. to show where its copies are. */
+  readonly blinking?: number | undefined;
+}
+
+/** Selection mode: the selected rectangle and a fragment being placed or moved. */
+export interface AreaOverlay {
+  readonly selection:
+    | {
+        /** The selected cells. */
+        readonly rect: Rect;
+        /** Where it is drawn, gliding toward `rect` (in cells, with fractions). */
+        readonly shown: Rect;
+        /** The edges whose handle the cursor is on or drags, lit up. */
+        readonly handle: Edges | undefined;
+        /** How far that handle has grown, 0–1. */
+        readonly glow: number;
+        /** The cursor is inside it, where a press grabs it: it lights up. */
+        readonly hot: boolean;
+      }
+    | undefined;
+  /** What a click would select, outlined under the cursor (gliding, in cells with fractions). */
+  readonly hover: Rect | undefined;
+  readonly ghost:
+    | {
+        /** Where the fragment would land. */
+        readonly x: number;
+        readonly y: number;
+        /** Where it is drawn, gliding toward (x, y). */
+        readonly shownX: number;
+        readonly shownY: number;
+        readonly fragment: Fragment;
+        readonly fits: boolean;
+        /** The area a moved fragment comes from, which it leaves empty. */
+        readonly leaves: Rect | undefined;
+      }
+    | undefined;
+}
+
+const fragmentLookups = new WeakMap<Fragment, ReadonlyMap<number, Block>>();
+
+/** The fragment's blocks by cell (relative to its corner), worked out once per fragment. */
+function fragmentCells(fragment: Fragment): ReadonlyMap<number, Block> {
+  let cells = fragmentLookups.get(fragment);
+  if (!cells) {
+    cells = new Map(fragment.blocks.map(([x, y, block]) => [cellKey(x, y), block]));
+    fragmentLookups.set(fragment, cells);
+  }
+  return cells;
+}
+
+const fragmentIds = new WeakMap<Fragment, number>();
+let nextFragmentId = 0;
+
+/** Tells fragments apart in a frame key without comparing their contents. */
+function fragmentId(fragment: Fragment): number {
+  let id = fragmentIds.get(fragment);
+  if (id === undefined) {
+    id = nextFragmentId++;
+    fragmentIds.set(fragment, id);
+  }
+  return id;
 }
 
 /** Draws the visible part of the world onto a full-window canvas. */
@@ -122,7 +198,7 @@ export class Renderer {
     const hold = overlay.hold
       ? `${overlay.hold.sx},${overlay.hold.sy},${overlay.hold.progress}`
       : '';
-    return `${cx},${cy},${camera.cellSize},${width},${height}|${simulation.tickCount}|${progress}|${hover}|${ghost}|${editing}|${hold}`;
+    return `${cx},${cy},${camera.cellSize},${width},${height}|${simulation.tickCount}|${progress}|${hover}|${ghost}|${editing}|${hold}|${areaKey(overlay)}`;
   }
 
   /** Matches the backing store to the element size and device pixel ratio. */
@@ -151,6 +227,17 @@ export class Renderer {
     // Light pools on the floor, under the blocks.
     if (lit) this.compositeLights(1);
 
+    const view = camera.visibleCells();
+    const viewRect = {
+      x: view.minX,
+      y: view.minY,
+      width: view.maxX - view.minX + 1,
+      height: view.maxY - view.minY + 1,
+    };
+    if (simulation.blocks.moduleVersion > 0) {
+      drawModuleTints(g, simulation.blocks, camera, viewRect, overlay.blinking);
+    }
+
     const shown = this.shownBlocks(simulation, tickProgress);
     const { drawUnder } = this.skin;
     if (drawUnder) {
@@ -163,12 +250,21 @@ export class Renderer {
     const { strength, overBlocks } = this.skin.glow;
     if (lit && overBlocks > 0) this.compositeLights(overBlocks / strength);
 
+    if (simulation.blocks.moduleVersion > 0) {
+      drawModuleFrames(g, simulation.blocks, camera, viewRect, overlay.blinking);
+    }
     if (overlay.ghost) {
       const { x, y, block } = overlay.ghost;
       g.globalAlpha = GHOST_ALPHA;
       this.drawCell(x, y, block, ghostAppearance(simulation.blocks, x, y));
       g.globalAlpha = 1;
     }
+    if (overlay.area?.hover) drawHoverArea(g, camera, overlay.area.hover);
+    if (overlay.area?.selection) {
+      const { rect, shown, handle, glow, hot } = overlay.area.selection;
+      drawSelection(g, camera, rect, shown, handle, glow, hot, antsPhase());
+    }
+    if (overlay.area?.ghost) this.drawFragmentGhost(simulation.blocks, overlay.area.ghost);
     this.labelSprites.setPixelRatio(ratio);
     this.labelBoxes = layoutLabels(
       this.labelSprites,
@@ -179,6 +275,29 @@ export class Renderer {
     drawLabels(g, this.labelSprites, this.labelBoxes, camera.cellSize);
     if (overlay.hover) this.drawHover(...overlay.hover);
     if (overlay.hold) this.drawHold(overlay.hold.sx, overlay.hold.sy, overlay.hold.progress);
+  }
+
+  /** A fragment drawn see-through where it would land; red where it does not fit. */
+  private drawFragmentGhost(world: ReadonlyWorld, ghost: NonNullable<AreaOverlay['ghost']>): void {
+    const { g, camera } = this;
+    const { x, y, shownX, shownY, fragment, fits, leaves } = ghost;
+    // Wires in the ghost attach to each other and to the blocks around where it lands, but not
+    // to the blocks it is being moved away from.
+    const cells = fragmentCells(fragment);
+    const landed = {
+      get: (cx: number, cy: number) =>
+        cells.get(cellKey(cx - x, cy - y)) ??
+        (leaves && rectContains(leaves, cx, cy) ? undefined : world.get(cx, cy)),
+    };
+    g.globalAlpha = GHOST_ALPHA;
+    for (const [dx, dy, block] of fragment.blocks) {
+      const appearance = ghostAppearance(landed, x + dx, y + dy);
+      this.drawCell(shownX + dx, shownY + dy, block, appearance, cellSeed(x + dx, y + dy));
+    }
+    g.globalAlpha = 1;
+    const rect = { x: shownX, y: shownY, width: fragment.width, height: fragment.height };
+    if (!fits) drawBlockedGhost(g, camera, rect);
+    drawGhostFrame(g, camera, rect, fits);
   }
 
   /** The cell of the label shown at a screen point (CSS px), if any. */
@@ -372,6 +491,23 @@ export class Renderer {
   }
 }
 
+function antsPhase(): number {
+  // One period of the dashes: a dash and a gap of 8 px each.
+  return Math.floor(performance.now() / ANTS_MS_PER_PX) % 16;
+}
+
+function areaKey({ area, blinking }: Overlay): string {
+  if (!area) return `${blinking ?? ''}`;
+  const { selection, ghost, hover } = area;
+  const rect = selection
+    ? `${JSON.stringify(selection.shown)},${JSON.stringify(selection.handle)},${selection.glow},${selection.rect.width},${selection.rect.height},${antsPhase()}`
+    : '';
+  const shadow = ghost
+    ? `${ghost.shownX},${ghost.shownY},${ghost.fits},${fragmentId(ghost.fragment)}`
+    : '';
+  return `${rect}|${selection?.hot ?? ''}|${shadow}|${JSON.stringify(hover)}|${blinking ?? ''}`;
+}
+
 /** A per-cell number that stays the same between frames. */
 export function cellSeed(x: number, y: number): number {
   return Math.imul(x, 73856093) ^ Math.imul(y, 19349663);
@@ -393,7 +529,7 @@ export function appearanceOf(simulation: Simulation, x: number, y: number): Cell
   };
 }
 
-function ghostAppearance(world: ReadonlyWorld, x: number, y: number): CellAppearance {
+function ghostAppearance(world: Pick<ReadonlyWorld, 'get'>, x: number, y: number): CellAppearance {
   return {
     attached: DIRECTIONS.map((side) => wireAttaches(world, x, y, side)),
     powered: [false, false],
