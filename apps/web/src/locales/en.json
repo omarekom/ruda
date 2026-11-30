@@ -74,7 +74,8 @@
       "redone": "Redo",
       "undoNothing": "Nothing left to undo",
       "redoNothing": "Nothing left to redo",
-      "undoLimit": "Can't go further back: only {count} steps are kept"
+      "undoLimit": "Can't go further back: only {count} steps are kept",
+      "changedSince": "Can't reverse that area edit: it changed since. Press again for the one before"
     },
     "menu": {
       "open": "Menu",
@@ -418,6 +419,8 @@
       "moduleCards": "Move between modules",
       "holdModule": "Take it in hand",
       "findModule": "Show it and all its copies",
+      "selectSource": "Select its source in the world",
+      "removeModule": "End the module (its blocks stay)",
       "close": "Close",
       "resizeArea": "Resize (drag an edge or a corner)",
       "lastModule": "Last module again",
@@ -447,6 +450,10 @@
     "show": "Show in world",
     "description": "Description",
     "describe": "What it does, its inputs and outputs…",
-    "rename": "Click to rename"
+    "rename": "Click to rename",
+    "select": "Select",
+    "remove": "End module",
+    "removeTip": "Ends the module; its blocks stay where they are",
+    "removeUsed": "Used {count}x – remove its copies first"
   }
 }

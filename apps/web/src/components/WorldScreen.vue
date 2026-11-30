@@ -202,12 +202,15 @@ function showNotice(key: string, options: Pick<Notice, 'values' | 'warning'> = {
 /**
  * Flashes what undo or redo did, so a key pressed by mistake does not go unnoticed. When
  * there is nothing left, the warning says why: no edits at all, or only older ones dropped.
+ * An area edit that time has changed since is dropped with a warning of its own.
  */
 function undoOrRedo(action: 'undo' | 'redo'): void {
   const current = game.value;
   if (!current) return;
   if (action === 'undo' ? current.undo() : current.redo()) {
     showNotice(action === 'undo' ? 'game.history.undone' : 'game.history.redone');
+  } else if (current.historyStopped) {
+    showNotice('game.history.changedSince', { warning: true });
   } else if (action === 'redo') {
     showNotice('game.history.redoNothing', { warning: true });
   } else if (current.undoLimitReached) {

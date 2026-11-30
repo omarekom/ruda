@@ -1,10 +1,13 @@
-import { createBlock, moduleFragment, Simulation, type Fragment } from '@ruda/core';
+import { createBlock, moduleFragment, Simulation, type Fragment, type Refusal } from '@ruda/core';
 import { describe, expect, it } from 'vitest';
 import { AreaTool } from '../src/game/areaTool';
 import { clipboardFor, copyToClipboard } from '../src/game/clipboard';
 import { createHotbarState } from '../src/game/hotbar';
 
-function toolFor(simulation: Simulation): AreaTool {
+function toolFor(
+  simulation: Simulation,
+  refuse: (refusal: Refusal) => void = () => undefined,
+): AreaTool {
   const hotbar = createHotbarState();
   hotbar.mode = 'select';
   return new AreaTool({
@@ -12,6 +15,7 @@ function toolFor(simulation: Simulation): AreaTool {
     hotbar,
     revision: () => simulation.tickCount,
     check: (command) => simulation.check(command),
+    refuse,
     execute: (command) => simulation.execute(command),
     editLabel: () => undefined,
     notify: () => undefined,
@@ -138,5 +142,23 @@ describe('a module in hand', () => {
     simulation.execute({ kind: 'removeArea', area: { x: 0, y: 0, width: 2, height: 1 } });
     tool.edited();
     expect(tool.holdingModule).toBe(false);
+  });
+});
+
+describe('growing a selection to whole copies', () => {
+  it('says so when the copies make it too large', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 200, height: 1 } });
+    const fragment = moduleFragment(simulation.blocks, 1);
+    if (!fragment) throw new Error('No module');
+    simulation.execute({ kind: 'paste', x: 0, y: 5, fragment });
+    simulation.execute({ kind: 'paste', x: 150, y: 7, fragment });
+    const refused: string[] = [];
+    const tool = toolFor(simulation, (refusal) => refused.push(refusal.reason));
+    tool.press(100.5, 5.5);
+    tool.dragTo(160.5, 7.5);
+    tool.release();
+    expect(tool.selection).toEqual({ x: 0, y: 5, width: 350, height: 3 });
+    expect(refused).toEqual(['outside']);
   });
 });

@@ -98,6 +98,7 @@ export class Game {
       hotbar,
       revision: () => this.revision,
       check: (command) => simulation.check(command),
+      refuse: (refusal) => this.events.refused(refusal),
       execute: (command) => this.execute(command),
       editLabel: (x, y, text) => this.events.editLabel(x, y, text),
       notify: (key, values) => this.events.notify(key, values),
@@ -307,6 +308,20 @@ export class Game {
     return source && { module: source.id, source: true };
   }
 
+  /** Selects the module's source in selection mode and brings it into view. */
+  selectSource(module: number): void {
+    const source = this.simulation.blocks.module(module);
+    if (!source) return;
+    this.mode = 'select';
+    this.areas.select(source);
+    this.revealAbove(source);
+  }
+
+  /** Ends the module, keeping the blocks of its source; refused while it is used. */
+  removeModule(module: number): boolean {
+    return this.execute({ kind: 'removeModule', module });
+  }
+
   /** Shows the module's source and every copy of it at once, and makes them flash. */
   showModule(module: number): void {
     const world = this.simulation.blocks;
@@ -325,19 +340,21 @@ export class Game {
       right = Math.max(right, placement.x + width);
       bottom = Math.max(bottom, placement.y + height);
     }
+    this.revealAbove({ x: left, y: top, width: right - left, height: bottom - top });
+    this.flashModule(module);
+  }
+
+  /** Brings the area into view, zooming out only, in the part of the view above the hotbar. */
+  private revealAbove(area: Rect): void {
     const [, viewHeight] = this.camera.viewSize;
     // The hotbar covers the bottom of the view, so what is shown stays above it.
     const underHotbar = this.hotbarTop === undefined ? 0 : viewHeight - this.hotbarTop;
-    this.camera.reveal(
-      { x: left, y: top, width: right - left, height: bottom - top },
-      {
-        top: SHOW_MARGIN_PX,
-        right: SHOW_MARGIN_PX,
-        bottom: Math.max(SHOW_MARGIN_PX, underHotbar + SHOW_MARGIN_PX / 2),
-        left: SHOW_MARGIN_PX,
-      },
-    );
-    this.flashModule(module);
+    this.camera.reveal(area, {
+      top: SHOW_MARGIN_PX,
+      right: SHOW_MARGIN_PX,
+      bottom: Math.max(SHOW_MARGIN_PX, underHotbar + SHOW_MARGIN_PX / 2),
+      left: SHOW_MARGIN_PX,
+    });
   }
 
   /** Renames the module: its name is the label in the top left cell of its source. */
@@ -358,7 +375,15 @@ export class Game {
 
   /** Reverses the latest edit; false if there is nothing to undo. */
   undo(): boolean {
-    return this.afterEdit(this.history.undo());
+    return this.afterHistory(this.history.undo());
+  }
+
+  /**
+   * Whether the last undo or redo did nothing because the area edit it came to can no longer
+   * be reversed (time went on since); that step is dropped, so the next press goes on.
+   */
+  get historyStopped(): boolean {
+    return this.history.stoppedAtChange;
   }
 
   /** Whether undo has run out because older edits were dropped, not because there were none. */
@@ -368,7 +393,14 @@ export class Game {
 
   /** Repeats the latest undone edit; false if there is nothing to redo. */
   redo(): boolean {
-    return this.afterEdit(this.history.redo());
+    return this.afterHistory(this.history.redo());
+  }
+
+  /** In selection mode, what an undone or redone area edit left becomes the selection. */
+  private afterHistory(applied: boolean): boolean {
+    const patch = this.simulation.lastPatch;
+    if (applied && patch && this.hotbar.mode === 'select') this.areas.select(patch.to);
+    return this.afterEdit(applied);
   }
 
   /** Sets, changes or (with an empty text) removes the label starting in a cell. */

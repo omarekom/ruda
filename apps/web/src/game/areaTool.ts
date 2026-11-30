@@ -28,6 +28,8 @@ export interface AreaHost {
   /** Changes whenever the world may have changed: every tick and every edit. */
   revision(): number;
   check(command: Command): Refusal | undefined;
+  /** Tells the player why something cannot be done. */
+  refuse(refusal: Refusal): void;
   /** Runs a player command, reporting why it was refused; false if it changed nothing. */
   execute(command: Command): boolean;
   editLabel(x: number, y: number, text: string): void;
@@ -153,7 +155,7 @@ export class AreaTool {
     const { drag } = this;
     this.drag = undefined;
     if (drag?.kind === 'select' || drag?.kind === 'resize') {
-      if (this.selected) this.setSelection(this.wholeInstances(this.selected));
+      if (this.selected) this.setSelection(this.grown(this.selected));
     } else if (drag?.kind === 'move' && this.point) {
       const [x, y] = cellOf(this.point);
       const [dx, dy] = [x - drag.grab[0], y - drag.grab[1]];
@@ -262,6 +264,12 @@ export class AreaTool {
   edited(): void {
     if (this.paste) this.paste = this.renewed(this.paste);
     this.refresh();
+  }
+
+  /** Selects the area (undefined drops the selection), e.g. what an undone edit left. */
+  select(area: Rect | undefined): void {
+    this.drag = undefined;
+    this.setSelection(area);
   }
 
   /** Esc: drops the paste in hand, or else the selection; false if there was neither. */
@@ -513,6 +521,18 @@ export class AreaTool {
   private setSelection(rect: Rect | undefined): void {
     this.selected = rect;
     this.refresh();
+  }
+
+  /**
+   * The selection grown to take in whole copies; growing past the largest area is said at
+   * once, since every command on it would be refused.
+   */
+  private grown(area: Rect): Rect {
+    const rect = this.wholeInstances(area);
+    if (rect.width > MAX_AREA_SIZE || rect.height > MAX_AREA_SIZE) {
+      this.host.refuse({ reason: 'outside' });
+    }
+    return rect;
   }
 
   /** The area grown until it cuts through no instance: an instance is selected whole or not at all. */

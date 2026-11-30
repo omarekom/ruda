@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KeyboardInput, type KeyboardActions } from '../src/input/keyboard';
+
+/** A key press as the browser reports it, with only what the input reads. */
+function press(code: string, modifiers: { ctrlKey?: boolean; shiftKey?: boolean } = {}): Event {
+  const event = Object.assign(new Event('keydown', { cancelable: true }), {
+    code,
+    key: code.replace(/^Key|^Digit/, '').toLowerCase(),
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    ...modifiers,
+  });
+  window.dispatchEvent(event);
+  return event;
+}
+
+describe('KeyboardInput', () => {
+  let calls: string[];
+  let input: KeyboardInput;
+
+  beforeEach(() => {
+    vi.stubGlobal('window', new EventTarget());
+    calls = [];
+    const actions: KeyboardActions = {
+      zoomBy: (factor) => calls.push(`zoom ${factor > 1 ? 'in' : 'out'}`),
+      primary: () => calls.push('primary'),
+      secondary: () => calls.push('secondary'),
+      editLabel: () => calls.push('label'),
+      slot: (index) => calls.push(`slot ${index}`),
+      rotate: () => calls.push('rotate'),
+      toggleMode: () => calls.push('mode'),
+      clipboard: (action) => calls.push(action),
+    };
+    input = new KeyboardInput(actions);
+    input.attach();
+  });
+
+  afterEach(() => {
+    input.detach();
+    vi.unstubAllGlobals();
+  });
+
+  it('runs the clipboard keys and keeps them from the browser', () => {
+    expect(press('KeyC', { ctrlKey: true }).defaultPrevented).toBe(true);
+    press('KeyX', { ctrlKey: true });
+    press('KeyV', { ctrlKey: true });
+    expect(calls).toEqual(['copy', 'cut', 'paste']);
+  });
+
+  it('leaves Ctrl+Shift+C and other Ctrl keys to the browser', () => {
+    expect(press('KeyC', { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    press('KeyR', { ctrlKey: true });
+    expect(calls).toEqual([]);
+  });
+
+  it('switches modes with V, turns with R and picks slots with digits', () => {
+    press('KeyV');
+    press('KeyR');
+    press('Digit1');
+    expect(press('Digit0').defaultPrevented).toBe(true);
+    expect(calls).toEqual(['mode', 'rotate', 'slot 0', 'slot 9']);
+  });
+
+  it('stands in for the mouse with Space and Delete', () => {
+    press('Space');
+    press('Delete');
+    press('KeyT');
+    expect(calls).toEqual(['primary', 'secondary', 'label']);
+  });
+});

@@ -19,6 +19,8 @@ const KEYS: readonly KeyRow[] = [
   ['moduleCards', 'arrows'],
   ['holdModule', 'Enter'],
   ['findModule', 'F'],
+  ['selectSource', 'S'],
+  ['removeModule', 'delete'],
   ['nextControl', 'Tab'],
   ['close', 'E', 'Esc'],
   ['help', '?'],
@@ -130,6 +132,27 @@ function show(module: number): void {
   emit('close');
 }
 
+/** Closes the panel with the module's source selected, to move, copy or resize it. */
+function selectSource(module: number): void {
+  saveName();
+  saveDraft();
+  props.game.selectSource(module);
+  emit('close');
+}
+
+/** Ends the chosen module, keeping its blocks; the next one is chosen instead. */
+function removeModule(module: number): void {
+  saveName();
+  saveDraft();
+  const index = modules.value.findIndex(({ id }) => id === module);
+  if (!props.game.removeModule(module)) return;
+  revision.value++;
+  const next = modules.value[Math.min(index, modules.value.length - 1)];
+  selectedId.value = next?.id;
+  draft.value = next?.description ?? '';
+  void nextTick(() => (cards()[Math.max(0, index - 1)] ?? focusables()[0])?.focus());
+}
+
 /** A module's source as it is now, drawn into the canvas. */
 function drawPreview(canvas: HTMLCanvasElement, module: number): void {
   const fragment = moduleFragment(props.game.blocks, module);
@@ -189,6 +212,12 @@ function onKeyDown(event: KeyboardEvent): void {
   } else if (event.code === 'KeyF' && selectedId.value !== undefined) {
     event.preventDefault();
     show(selectedId.value);
+  } else if (event.code === 'KeyS' && selectedId.value !== undefined) {
+    event.preventDefault();
+    selectSource(selectedId.value);
+  } else if (event.key === 'Delete' && selected.value && selected.value.uses === 0) {
+    event.preventDefault();
+    removeModule(selected.value.id);
   } else if (event.key === 'Enter' && document.activeElement?.classList.contains('card')) {
     event.preventDefault();
     if (selectedId.value !== undefined) hold(selectedId.value);
@@ -286,6 +315,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
           <button type="button" class="blocky-button" @click="show(selected.id)">
             {{ t('modules.show') }}
           </button>
+          <button type="button" class="blocky-button" @click="selectSource(selected.id)">
+            {{ t('modules.select') }}
+          </button>
+          <span
+            class="tip-above"
+            :data-tip="
+              selected.uses > 0
+                ? t('modules.removeUsed', { count: selected.uses })
+                : t('modules.removeTip')
+            "
+          >
+            <button
+              type="button"
+              class="blocky-button"
+              :disabled="selected.uses > 0"
+              @click="removeModule(selected.id)"
+            >
+              {{ t('modules.remove') }}
+            </button>
+          </span>
         </template>
         <button type="button" class="blocky-button done" @click="close">
           {{ t('modules.done') }}

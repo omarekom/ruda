@@ -24,7 +24,7 @@ const HANDLE_GROWTH_PX = 4;
 const MIDDLE_HANDLE_ROOM_PX = 64;
 
 /** A module's area on screen: its source, or one of the places its structure appears. */
-interface ModuleBox {
+export interface ModuleBox {
   readonly module: number;
   readonly rect: Rect;
   readonly source: boolean;
@@ -36,7 +36,7 @@ export function moduleColor(module: number, alpha = 1): string {
 }
 
 /** Sources and every copy, nested ones included, that reach into the rectangle of cells. */
-function moduleBoxes(world: ReadonlyWorld, view: Rect): ModuleBox[] {
+export function moduleBoxes(world: ReadonlyWorld, view: Rect): ModuleBox[] {
   const boxes: ModuleBox[] = [];
   for (const source of world.modules) {
     const add = (rect: Rect, isSource: boolean): void => {
