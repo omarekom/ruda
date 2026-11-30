@@ -1,8 +1,9 @@
+import { checkLayout, EMPTY_CONTENT, type Refusal } from '../areas';
 import { blockFromState, isBlockType, stateOf, type Block } from '../blocks';
-import { cellKey, isInWorld } from '../coords';
-import { isValidLabel } from '../labels';
+import { cellKey, isInWorld, type Rotation } from '../coords';
+import { isValidDescription, isValidLabel } from '../labels';
 import { findBrokenPistons } from '../pistons';
-import { World, type ReadonlyWorld } from '../world';
+import { World, type Instance, type ModuleArea, type ReadonlyWorld } from '../world';
 import { RudaFileError } from './errors';
 import { CURRENT_VERSION, migrate, type JsonObject } from './migrations';
 
@@ -17,9 +18,23 @@ export interface RudaFile {
   readonly created?: string;
   readonly blocks: Readonly<Record<string, readonly number[]>>;
   readonly labels?: readonly RudaLabel[];
+  readonly modules?: readonly RudaModule[];
+  readonly instances?: readonly RudaInstance[];
 }
 
 export type RudaLabel = readonly [x: number, y: number, text: string];
+/** A module's source area, with its description when it has one. */
+export type RudaModule =
+  | readonly [id: number, x: number, y: number, width: number, height: number]
+  | readonly [id: number, x: number, y: number, width: number, height: number, description: string];
+/** A placed copy of a module, turned clockwise by `rotation` quarter turns. */
+export type RudaInstance = readonly [
+  id: number,
+  module: number,
+  x: number,
+  y: number,
+  rotation: number,
+];
 
 export interface LoadedWorld {
   readonly name: string;
@@ -56,12 +71,25 @@ export function serializeWorld(world: ReadonlyWorld, name: string, created?: str
   const labels: RudaLabel[] = [];
   world.forEachLabel((x, y, text) => labels.push([x, y, text]));
   labels.sort(([ax, ay], [bx, by]) => ax - bx || ay - by);
+  const modules: RudaModule[] = [...world.modules]
+    .sort((a, b) => a.id - b.id)
+    .map(({ id, x, y, width, height }) => {
+      const description = world.description(id);
+      return description === undefined
+        ? [id, x, y, width, height]
+        : [id, x, y, width, height, description];
+    });
+  const instances: RudaInstance[] = [...world.instances]
+    .sort((a, b) => a.id - b.id)
+    .map(({ id, module, x, y, rotation }) => [id, module, x, y, rotation]);
   const file: RudaFile = {
     rudaversion: CURRENT_VERSION,
     name,
     ...(created !== undefined && { created }),
     blocks,
     ...(labels.length > 0 && { labels }),
+    ...(modules.length > 0 && { modules }),
+    ...(instances.length > 0 && { instances }),
   };
   return JSON.stringify(file);
 }
@@ -164,6 +192,8 @@ function buildWorld(json: unknown, report: Report): LoadedWorld {
     world.set(x, y, undefined);
   }
   if (file.labels !== undefined) addLabels(world, file.labels, report);
+  if (file.modules !== undefined) addModules(world, file.modules, report);
+  if (file.instances !== undefined) addInstances(world, file.instances, report);
   return {
     name: typeof name === 'string' ? name : '',
     world,
@@ -191,6 +221,89 @@ function addLabels(world: World, labels: unknown, report: Report): void {
     } else {
       world.setLabel(x, y, text);
     }
+  }
+}
+
+/** Adds each module that fits the rules of the world as it is so far; the rest are reported. */
+function addModules(world: World, modules: unknown, report: Report): void {
+  const message = '"modules" must be a list of [id, x, y, width, height, description?]';
+  for (const [entry, description] of entries(modules, message, report, true)) {
+    const [id, x, y, width, height] = entry;
+    if (description !== undefined && !isValidDescription(description)) {
+      report(`Module ${id} has an invalid description`);
+      continue;
+    }
+    const source: ModuleArea = { id, x, y, width, height };
+    const refusal = checkLayout(world, {
+      remove: EMPTY_CONTENT,
+      add: { ...EMPTY_CONTENT, modules: [source] },
+    });
+    if (refusal) {
+      report(`Module ${id} cannot be placed: ${refusalText(refusal)}`);
+      continue;
+    }
+    world.setModule(source);
+    if (description !== undefined) world.setDescription(id, description);
+  }
+}
+
+function addInstances(world: World, instances: unknown, report: Report): void {
+  const message = '"instances" must be a list of [id, module, x, y, rotation]';
+  for (const [entry] of entries(instances, message, report, false)) {
+    const [id, module, x, y, rotation] = entry;
+    if (rotation < 0 || rotation > 3) {
+      report(`Instance ${id} has an invalid rotation`);
+      continue;
+    }
+    const instance: Instance = { id, module, x, y, rotation: rotation as Rotation };
+    const refusal = checkLayout(world, {
+      remove: EMPTY_CONTENT,
+      add: { ...EMPTY_CONTENT, instances: [instance] },
+    });
+    if (refusal) report(`Instance ${id} cannot be placed: ${refusalText(refusal)}`);
+    else world.setInstance(instance);
+  }
+}
+
+type Quintuple = readonly [number, number, number, number, number];
+
+/**
+ * The entries of a list of five integers each, followed by a text where `withText` allows it;
+ * bad ones are reported.
+ */
+function entries(
+  list: unknown,
+  message: string,
+  report: Report,
+  withText: boolean,
+): [Quintuple, string | undefined][] {
+  if (!Array.isArray(list)) {
+    report(message);
+    return [];
+  }
+  const valid: [Quintuple, string | undefined][] = [];
+  for (const entry of list as unknown[]) {
+    const numbers = Array.isArray(entry) ? (entry as unknown[]).slice(0, 5) : [];
+    const text: unknown = Array.isArray(entry) ? (entry as unknown[])[5] : undefined;
+    const length = Array.isArray(entry) ? entry.length : 0;
+    const textOk = length === 5 || (withText && length === 6 && typeof text === 'string');
+    if (numbers.length === 5 && numbers.every((value) => Number.isInteger(value)) && textOk) {
+      valid.push([numbers as unknown as Quintuple, typeof text === 'string' ? text : undefined]);
+    } else {
+      report(`Invalid entry ${JSON.stringify(entry)}`);
+    }
+  }
+  return valid;
+}
+
+function refusalText(refusal: Refusal): string {
+  switch (refusal.reason) {
+    case 'contains_itself':
+      return `module ${refusal.module} would contain itself`;
+    case 'changed':
+      return 'its id is used twice or its module is missing';
+    default:
+      return refusal.reason.replace('_', ' ');
   }
 }
 

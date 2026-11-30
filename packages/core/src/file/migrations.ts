@@ -9,6 +9,8 @@ export type Migration = (file: JsonObject) => JsonObject;
 export const MIGRATIONS: readonly Migration[] = [
   // 2 adds the optional "labels" list; a version 1 file simply has none.
   (file) => file,
+  // 3 adds the optional "modules" and "instances" lists.
+  (file) => file,
 ];
 
 export const CURRENT_VERSION = MIGRATIONS.length + 1;

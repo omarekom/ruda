@@ -1,5 +1,6 @@
 import { isPushable, type Block, type BlockOf } from './blocks';
 import { cellKey, isInWorld, offset, opposite } from './coords';
+import { areaKeyAt } from './modules';
 import type { ReadonlyWorld } from './world';
 
 /** The most blocks one piston can push. */
@@ -55,16 +56,19 @@ function planExtend(
   target: Piston,
 ): PistonPlan | undefined {
   const [dx, dy] = offset(target.facing);
+  // The border of a module's source or instance is a wall: nothing is pushed across it.
+  const area = areaKeyAt(world, x, y);
   const chain: [number, number, Block][] = [];
   let cx = x + dx;
   let cy = y + dy;
   for (let block = world.get(cx, cy); block; block = world.get(cx, cy)) {
     if (chain.length === MAX_PUSH || !isMovable(block)) return undefined;
+    if (areaKeyAt(world, cx, cy) !== area) return undefined;
     chain.push([cx, cy, block]);
     cx += dx;
     cy += dy;
   }
-  if (!isInWorld(cx, cy)) return undefined;
+  if (!isInWorld(cx, cy) || areaKeyAt(world, cx, cy) !== area) return undefined;
 
   const moves: BlockMove[] = chain
     .reverse()

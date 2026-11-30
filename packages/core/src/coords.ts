@@ -81,3 +81,94 @@ export function cellKey(x: number, y: number): number {
 export function cellFromKey(key: number): [number, number] {
   return [Math.floor(key / CELL_SPAN) - CELL_BIAS, (key % CELL_SPAN) - CELL_BIAS];
 }
+
+/** Quarter turns clockwise. */
+export type Rotation = 0 | 1 | 2 | 3;
+
+export function addRotations(a: Rotation, b: Rotation): Rotation {
+  return ((a + b) % 4) as Rotation;
+}
+
+export function inverseRotation(rotation: Rotation): Rotation {
+  return ((4 - rotation) % 4) as Rotation;
+}
+
+export function rotateDirection(direction: Direction, rotation: Rotation): Direction {
+  return ((direction + rotation) % 4) as Direction;
+}
+
+/** A rectangle of cells: its top left cell and its size in cells. */
+export interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export function rectContains(rect: Rect, x: number, y: number): boolean {
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+}
+
+export function rectsOverlap(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** Whether `inner` lies wholly inside `outer`. */
+export function rectInside(inner: Rect, outer: Rect): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
+/** Whether every cell of the rectangle lies in the world. */
+export function rectInWorld(rect: Rect): boolean {
+  return (
+    rect.width >= 1 &&
+    rect.height >= 1 &&
+    isInWorld(rect.x, rect.y) &&
+    isInWorld(rect.x + rect.width - 1, rect.y + rect.height - 1)
+  );
+}
+
+/** The size of a width × height area after turning it. */
+export function rotatedSize(width: number, height: number, rotation: Rotation): [number, number] {
+  return rotation % 2 === 0 ? [width, height] : [height, width];
+}
+
+/**
+ * Where cell (dx, dy) of a width × height area ends up, relative to the area's top left
+ * corner, once the area is turned clockwise about itself.
+ */
+export function rotateCell(
+  dx: number,
+  dy: number,
+  width: number,
+  height: number,
+  rotation: Rotation,
+): [number, number] {
+  switch (rotation) {
+    case 0:
+      return [dx, dy];
+    case 1:
+      return [height - 1 - dy, dx];
+    case 2:
+      return [width - 1 - dx, height - 1 - dy];
+    case 3:
+      return [dy, width - 1 - dx];
+  }
+}
+
+/** The cell of the unturned width × height area that `rotateCell` moved to (rx, ry). */
+export function unrotateCell(
+  rx: number,
+  ry: number,
+  width: number,
+  height: number,
+  rotation: Rotation,
+): [number, number] {
+  const [turnedWidth, turnedHeight] = rotatedSize(width, height, rotation);
+  return rotateCell(rx, ry, turnedWidth, turnedHeight, inverseRotation(rotation));
+}

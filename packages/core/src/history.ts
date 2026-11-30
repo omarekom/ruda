@@ -1,5 +1,6 @@
 import { MAX_DELAY, MIN_DELAY, type Block, type BlockType } from './blocks';
-import type { Command } from './commands';
+import { reversePatch } from './areas';
+import { isCellCommand, type CellCommand, type Command } from './commands';
 import { pistonPartner } from './pistons';
 import type { Simulation } from './simulation';
 import type { ReadonlyWorld } from './world';
@@ -46,9 +47,12 @@ export class History {
 
   /** Applies a command; returns false if it changed nothing. */
   execute(command: Command): boolean {
-    const entry = entryFor(this.simulation.blocks, command);
+    const cellEntry = isCellCommand(command)
+      ? entryFor(this.simulation.blocks, command)
+      : undefined;
     if (!this.simulation.execute(command)) return false;
-    // Pressing a button cannot be taken back; it leaves the history as it was.
+    const entry = cellEntry ?? this.areaEntry();
+    // Pressing a button or describing a module is not taken back; the history stays as it was.
     if (!entry) return true;
     this.done.push(entry);
     if (this.done.length > this.limit) {
@@ -86,6 +90,20 @@ export class History {
     return false;
   }
 
+  /**
+   * An area command is undone by the reverse of the patch it came to, and redone by that patch
+   * itself, so the ids it gave out stay the same. A patch whose content time has changed (a
+   * piston pushed a block away) is refused and skipped like a guarded step.
+   */
+  private areaEntry(): Entry | undefined {
+    const patch = this.simulation.lastPatch;
+    if (!patch) return undefined;
+    return {
+      undo: { commands: [{ kind: 'patch', patch: reversePatch(patch) }], guard: undefined },
+      redo: { commands: [{ kind: 'patch', patch }], guard: undefined },
+    };
+  }
+
   private apply({ commands, guard }: Step): boolean {
     if (guard && this.simulation.blocks.get(guard.x, guard.y)?.type !== guard.expected) {
       return false;
@@ -98,7 +116,7 @@ export class History {
 }
 
 /** How to undo and redo the command in the world as it is before the command runs. */
-function entryFor(world: ReadonlyWorld, command: Command): Entry | undefined {
+function entryFor(world: ReadonlyWorld, command: CellCommand): Entry | undefined {
   const { x, y } = command;
   const current = world.get(x, y);
   switch (command.kind) {
@@ -145,7 +163,7 @@ function removalEntry(world: ReadonlyWorld, x: number, y: number, removed: Block
   };
 }
 
-function interactionEntry(command: Command, block: Block): Entry | undefined {
+function interactionEntry(command: CellCommand, block: Block): Entry | undefined {
   const { x, y } = command;
   const redo: Step = { commands: [command], guard: { x, y, expected: block.type } };
   switch (block.type) {

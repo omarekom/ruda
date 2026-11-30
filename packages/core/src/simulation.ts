@@ -7,7 +7,25 @@ import {
   tickBlock,
   type Block,
 } from './blocks';
-import type { Command } from './commands';
+import {
+  checkPatch,
+  makeModulePatch,
+  movePatch,
+  pastePatch,
+  contentOf,
+  EMPTY_CONTENT,
+  type Patch,
+  type PlacedBlock,
+  type PlacedLabel,
+  type Refusal,
+} from './areas';
+import {
+  isCellCommand,
+  type AreaCommand,
+  type CellCommand,
+  type Command,
+  type DescribeCommand,
+} from './commands';
 import {
   Axis,
   cellFromKey,
@@ -16,7 +34,9 @@ import {
   isInWorld,
   offset,
   opposite,
+  rectContains,
   type Direction,
+  type Rect,
 } from './coords';
 import {
   channelKey,
@@ -26,9 +46,20 @@ import {
   type Channel,
   type Network,
 } from './networks';
-import { isValidLabel } from './labels';
+import { isValidDescription, isValidLabel } from './labels';
+import {
+  instanceAt,
+  instanceRect,
+  placementsOf,
+  sameStructure,
+  sourceAt,
+  syncCell,
+  syncLabel,
+  syncPlacement,
+  type CellWriter,
+} from './modules';
 import { isPlaceable, pistonPartner, planPiston, type BlockMove, type PistonPlan } from './pistons';
-import { World, type ReadonlyWorld } from './world';
+import { World, type ModuleArea, type ReadonlyWorld } from './world';
 
 /** A block that changed its state during a tick, e.g. a torch going out or a piston extending. */
 export interface BlockChange {
@@ -50,6 +81,7 @@ export class Simulation {
   private moves: BlockMove[] = [];
   private changes: BlockChange[] = [];
   private ticks = 0;
+  private applied: Patch | undefined;
 
   constructor(world: World = new World()) {
     this.world = world;
@@ -88,16 +120,72 @@ export class Simulation {
     return this.pending.size === 0;
   }
 
+  /**
+   * The patch of the last area command that was applied, with every id settled; History keeps
+   * it to undo and redo the command exactly.
+   */
+  get lastPatch(): Patch | undefined {
+    return this.applied;
+  }
+
+  /** Why the command cannot be applied, or undefined if it can (it may still change nothing). */
+  check(command: Command): Refusal | undefined {
+    if (isCellCommand(command)) return this.checkCell(command);
+    if (command.kind === 'describeModule') return this.checkDescription(command);
+    const patch = this.patchFor(command);
+    return 'reason' in patch ? patch : checkPatch(this.world, patch);
+  }
+
   /** Applies a command; returns false if it was not applicable and changed nothing. */
   execute(command: Command): boolean {
+    this.applied = undefined;
+    if (isCellCommand(command)) {
+      if (this.checkCell(command)) return false;
+      return this.executeCell(command);
+    }
+    if (command.kind === 'describeModule') {
+      const text = command.text === '' ? undefined : command.text;
+      if (this.checkDescription(command) || this.world.description(command.module) === text) {
+        return false;
+      }
+      this.world.setDescription(command.module, text);
+      return true;
+    }
+    const patch = this.patchFor(command);
+    if ('reason' in patch || checkPatch(this.world, patch) || isEmptyPatch(patch)) return false;
+    this.applyPatch(patch);
+    this.applied = this.settled(patch);
+    return true;
+  }
+
+  private checkDescription({ module, text }: DescribeCommand): Refusal | undefined {
+    if (!this.world.module(module)) return { reason: 'changed' };
+    return text === '' || isValidDescription(text) ? undefined : { reason: 'invalid_text' };
+  }
+
+  /** Cells of instances follow their module; only their levers and buttons can be used. */
+  private checkCell(command: CellCommand): Refusal | undefined {
     const { x, y } = command;
-    if (!isInWorld(x, y)) return false;
+    if (!isInWorld(x, y)) return { reason: 'outside' };
+    const instance = instanceAt(this.world, x, y);
+    if (!instance) return undefined;
+    if (command.kind === 'interact') {
+      const block = this.world.get(x, y);
+      const next = block && interactWith(block);
+      if (!block || !next || sameStructure(block, next)) return undefined;
+    }
+    return { reason: 'locked', module: instance.module };
+  }
+
+  private executeCell(command: CellCommand): boolean {
+    const { x, y } = command;
     const current = this.world.get(x, y);
     switch (command.kind) {
       case 'place':
         if (current || !isPlaceable(command.block)) return false;
         this.edit(x, y, command.block);
         this.forgetMoves([cellKey(x, y)]);
+        this.propagate([[x, y]], [], false);
         return true;
       case 'remove': {
         if (!current) return false;
@@ -106,6 +194,7 @@ export class Simulation {
         this.edit(x, y, undefined);
         if (partner) this.edit(...partner, undefined);
         this.forgetMoves(partner ? [cellKey(x, y), cellKey(...partner)] : [cellKey(x, y)]);
+        this.propagate(partner ? [[x, y], partner] : [[x, y]], [], isPistonPart(current));
         return true;
       }
       case 'interact': {
@@ -113,6 +202,8 @@ export class Simulation {
         if (!next) return false;
         this.edit(x, y, next);
         this.forgetMoves([cellKey(x, y)]);
+        // Only a change of structure (a delayer's delay) reaches the copies; a lever stays its own.
+        if (!sameStructure(current, next)) this.propagate([[x, y]], [], false);
         return true;
       }
       case 'label': {
@@ -120,9 +211,179 @@ export class Simulation {
         if (text !== undefined && !isValidLabel(text)) return false;
         if (this.world.label(x, y) === text) return false;
         this.world.setLabel(x, y, text);
+        this.propagate([], [[x, y]], false);
         return true;
       }
     }
+  }
+
+  private patchFor(command: AreaCommand): Patch | Refusal {
+    switch (command.kind) {
+      case 'paste':
+        return pastePatch(this.world, command.x, command.y, command.fragment);
+      case 'removeArea': {
+        const content = contentOf(this.world, command.area);
+        return 'reason' in content ? content : { remove: content, add: EMPTY_CONTENT };
+      }
+      case 'moveArea':
+        return movePatch(this.world, command.area, command.toX, command.toY, command.rotation);
+      case 'makeModule':
+        return makeModulePatch(this.world, command.area);
+      case 'patch':
+        return command.patch;
+    }
+  }
+
+  /** Applies a checked patch, then brings every copy of a changed source in step. */
+  private applyPatch({ remove, add }: Patch): void {
+    const cells: (readonly [number, number])[] = [];
+    const labels: (readonly [number, number])[] = [];
+    const writer = this.writer(cells, labels);
+    for (const [x, y] of remove.blocks) {
+      if (!this.world.get(x, y)) continue;
+      const partner = pistonPartner(this.world, x, y);
+      writer.setBlock(x, y, undefined);
+      if (partner) writer.setBlock(...partner, undefined);
+    }
+    for (const [x, y] of remove.labels) writer.setLabel(x, y, undefined);
+    for (const { id } of remove.instances) this.world.removeInstance(id);
+    for (const { id } of remove.modules) this.world.removeModule(id);
+    for (const source of add.modules) this.world.setModule(source);
+    for (const instance of add.instances) this.world.setInstance(instance);
+    for (const [x, y, block] of add.blocks) writer.setBlock(x, y, block);
+    for (const [x, y, text] of add.labels) writer.setLabel(x, y, text);
+    // A pasted instance may have been copied before its module changed, so it follows the source.
+    for (const { id, module } of add.instances) {
+      const own = placementsOf(this.world, module).find(
+        ({ path }) => path.length === 1 && path[0] === id,
+      );
+      if (own) syncPlacement(this.world, own, writer);
+    }
+    this.forgetMoves(cells.map(([x, y]) => cellKey(x, y)));
+    this.propagate(
+      cells,
+      labels,
+      remove.blocks.some(([, , block]) => isPistonPart(block)),
+    );
+  }
+
+  /**
+   * The patch as it turned out: pasted instances follow their module, so their blocks are the
+   * ones now in the world, which undoing the patch must remove.
+   */
+  private settled(patch: Patch): Patch {
+    if (patch.add.instances.length === 0) return patch;
+    const rects = patch.add.instances.flatMap(
+      (instance) => instanceRect(this.world, instance) ?? [],
+    );
+    const inInstance = (x: number, y: number): boolean =>
+      rects.some((rect) => rectContains(rect, x, y));
+    const blocks: PlacedBlock[] = patch.add.blocks.filter(([x, y]) => !inInstance(x, y));
+    for (const rect of rects) {
+      this.world.forEachInRect(
+        rect.x,
+        rect.y,
+        rect.x + rect.width - 1,
+        rect.y + rect.height - 1,
+        (x, y, block) => blocks.push([x, y, block]),
+      );
+    }
+    const labels: PlacedLabel[] = patch.add.labels.filter(([x, y]) => !inInstance(x, y));
+    this.world.forEachLabel((x, y, text) => {
+      if (inInstance(x, y)) labels.push([x, y, text]);
+    });
+    return { ...patch, add: { ...patch.add, blocks, labels } };
+  }
+
+  /**
+   * Makes every copy of a module follow the changed cells and labels of its source. Cells of
+   * an instance nested in a source are reached too: their module's placements include the
+   * copies nested in instances of the outer module.
+   */
+  private propagate(
+    cells: readonly (readonly [number, number])[],
+    labels: readonly (readonly [number, number])[],
+    removedPiston: boolean,
+  ): void {
+    if (this.world.moduleVersion === 0) return;
+    const changes = new Map<number, SourceChange>();
+    const changeOf = (x: number, y: number): SourceChange | undefined => {
+      const source = sourceAt(this.world, x, y);
+      if (!source) return undefined;
+      const change = changes.get(source.id) ?? { source, cells: [], labels: [] };
+      changes.set(source.id, change);
+      return change;
+    };
+    for (const [x, y] of cells) changeOf(x, y)?.cells.push([x, y]);
+    for (const [x, y] of labels) changeOf(x, y)?.labels.push([x, y]);
+
+    const touched: (readonly [number, number])[] = [];
+    const writer = this.writer(touched, []);
+    for (const { source, cells: changed, labels: relabelled } of changes.values()) {
+      // Pistons move blocks in each copy on their own, so a copy may no longer match its
+      // source beyond the changed cells; it is then rebuilt whole, keeping its state wherever
+      // the structure still matches.
+      const rebuild = removedPiston || holdsPiston(this.world, source);
+      for (const placement of placementsOf(this.world, source.id)) {
+        if (rebuild) {
+          syncPlacement(this.world, placement, writer);
+          continue;
+        }
+        for (const [x, y] of changed) {
+          syncCell(this.world, placement, x - source.x, y - source.y, writer);
+        }
+        for (const [x, y] of relabelled) {
+          syncLabel(this.world, placement, x - source.x, y - source.y, writer);
+        }
+      }
+    }
+    this.mendPistons(touched);
+    this.forgetMoves(touched.map(([x, y]) => cellKey(x, y)));
+  }
+
+  /**
+   * A copy's piston may be extended where the source's is not, so following the source can
+   * leave half a piston behind: a head alone is removed, a piston without its head retracts.
+   */
+  private mendPistons(cells: readonly (readonly [number, number])[]): void {
+    for (const [cx, cy] of cells) {
+      for (const [x, y] of [
+        [cx, cy],
+        ...DIRECTIONS.map((side) => {
+          const [dx, dy] = offset(side);
+          return [cx + dx, cy + dy] as const;
+        }),
+      ] as const) {
+        const block = this.world.get(x, y);
+        if (block?.type !== 'piston_head' && !(block?.type === 'piston' && block.extended))
+          continue;
+        const partner = pistonPartner(this.world, x, y);
+        const other = partner && this.world.get(...partner);
+        const whole =
+          block.type === 'piston'
+            ? other?.type === 'piston_head' && other.facing === block.facing
+            : other?.type === 'piston' && other.extended && other.facing === block.facing;
+        if (whole) continue;
+        this.edit(x, y, block.type === 'piston' ? { ...block, extended: false } : undefined);
+      }
+    }
+  }
+
+  /** Writes through the simulation, noting every cell and label it changes. */
+  private writer(
+    cells: (readonly [number, number])[],
+    labels: (readonly [number, number])[],
+  ): CellWriter {
+    return {
+      setBlock: (x, y, block) => {
+        this.edit(x, y, block);
+        cells.push([x, y]);
+      },
+      setLabel: (x, y, text) => {
+        this.world.setLabel(x, y, text);
+        labels.push([x, y]);
+      },
+    };
   }
 
   step(ticks = 1): void {
@@ -302,6 +563,43 @@ export class Simulation {
     const block = this.world.get(x, y);
     if (block && inputsOf(block).includes(side)) this.pending.add(cellKey(x, y));
   }
+}
+
+/** The changed cells and labels of one module's source, during one command. */
+interface SourceChange {
+  readonly source: ModuleArea;
+  readonly cells: (readonly [number, number])[];
+  readonly labels: (readonly [number, number])[];
+}
+
+function isPistonPart(block: Block): boolean {
+  return block.type === 'piston' || block.type === 'piston_head';
+}
+
+/** Whether a piston (or its head) lies in the area. */
+function holdsPiston(world: ReadonlyWorld, area: Rect): boolean {
+  let found = false;
+  world.forEachInRect(
+    area.x,
+    area.y,
+    area.x + area.width - 1,
+    area.y + area.height - 1,
+    (_x, _y, block) => {
+      if (isPistonPart(block)) found = true;
+    },
+  );
+  return found;
+}
+
+function isEmptyPatch({ remove, add }: Patch): boolean {
+  return [remove, add].every(
+    (content) =>
+      content.blocks.length +
+        content.labels.length +
+        content.instances.length +
+        content.modules.length ===
+      0,
+  );
 }
 
 /** Drops every plan that claims a cell another plan also claims. */
