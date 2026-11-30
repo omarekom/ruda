@@ -271,6 +271,28 @@ export function makeModulePatch(world: ReadonlyWorld, area: Rect): Patch {
   };
 }
 
+/**
+ * The patch with what it removes inside instances taken from the world as it is now. An
+ * instance's cells belong to it alone, and its pistons move its blocks on their own, so
+ * removing it removes whatever lies there now. Without this, a copy whose piston pushed a
+ * block could never be undone or redone away.
+ */
+export function withCurrentInstances(world: ReadonlyWorld, patch: Patch): Patch {
+  const rects = patch.remove.instances.flatMap(({ id }) => {
+    const instance = world.instance(id);
+    return (instance && instanceRect(world, instance)) ?? [];
+  });
+  if (rects.length === 0) return patch;
+  const inside = (x: number, y: number): boolean => rects.some((rect) => rectContains(rect, x, y));
+  const blocks = patch.remove.blocks.filter(([x, y]) => !inside(x, y));
+  const labels = patch.remove.labels.filter(([x, y]) => !inside(x, y));
+  for (const rect of rects) {
+    forEachIn(world, rect, (x, y, block) => blocks.push([x, y, block]));
+    labels.push(...labelsIn(world, rect));
+  }
+  return { ...patch, remove: { ...patch.remove, blocks, labels } };
+}
+
 /** The patch that undoes `patch` once it has been applied. */
 export function reversePatch(patch: Patch): Patch {
   return { remove: patch.add, add: patch.remove };

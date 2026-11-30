@@ -18,6 +18,7 @@ import {
   type PlacedBlock,
   type PlacedLabel,
   type Refusal,
+  withCurrentInstances,
 } from './areas';
 import {
   isCellCommand,
@@ -230,7 +231,7 @@ export class Simulation {
       case 'makeModule':
         return makeModulePatch(this.world, command.area);
       case 'patch':
-        return command.patch;
+        return withCurrentInstances(this.world, command.patch);
     }
   }
 
@@ -259,6 +260,8 @@ export class Simulation {
       );
       if (own) syncPlacement(this.world, own, writer);
     }
+    // Following the source can take the head of a piston that was extended in the copy.
+    this.mendPistons(cells);
     this.forgetMoves(cells.map(([x, y]) => cellKey(x, y)));
     this.propagate(
       cells,

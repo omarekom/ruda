@@ -267,6 +267,41 @@ describe('modules', () => {
     sim.execute({ kind: 'remove', x: 0, y: 0 });
     expect(sim.blocks.get(2, 0)).toBeUndefined();
   });
+
+  it('undoes placing an instance whose piston has pushed since', () => {
+    const sim = simulationFrom('Lp');
+    sim.execute({ kind: 'place', x: 2, y: 0, block: stone });
+    const history = new History(sim);
+    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 6, height: 1 } });
+    const fragment = moduleFragment(sim.blocks, 1);
+    if (!fragment) throw new Error('No module');
+    history.execute({ kind: 'paste', x: 0, y: 3, fragment });
+    history.execute({ kind: 'interact', x: 0, y: 3 });
+    sim.step(4);
+    expect(sim.blocks.get(3, 3)).toEqual(stone);
+    history.undo();
+    expect(history.undo()).toBe(true);
+    expect([...sim.blocks.instances]).toEqual([]);
+    expect(row(sim, 3)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(sim.blocks.module(1)).toBeDefined();
+  });
+
+  it('redoes removing an instance whose piston has pushed since', () => {
+    const sim = pushedCopy();
+    const history = new History(sim);
+    history.execute({ kind: 'removeArea', area: { x: 0, y: 3, width: 6, height: 1 } });
+    history.undo();
+    // Rebuilt from the source, the copy is whole and its piston pushes again.
+    expect(() => parseWorld(serializeWorld(sim.blocks, 'Copy'))).not.toThrow();
+    sim.step(4);
+    expect(row(sim, 3)).toEqual(['lever', 'piston', 'piston_head', 'stone', undefined, undefined]);
+    // The lever goes off outside the history; the piston retracts and leaves the stone pushed.
+    sim.execute({ kind: 'interact', x: 0, y: 3 });
+    sim.step(4);
+    expect(row(sim, 3)).toEqual(['lever', 'piston', undefined, 'stone', undefined, undefined]);
+    expect(history.redo()).toBe(true);
+    expect([...sim.blocks.instances]).toEqual([]);
+  });
 });
 
 describe('nested modules', () => {
