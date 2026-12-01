@@ -11,6 +11,7 @@ export {
   type BlockOf,
   type BlockType,
 } from './blocks';
+export { contentBounds } from './bounds';
 export {
   copyArea,
   flattenFragment,

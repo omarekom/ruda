@@ -37,6 +37,10 @@ export interface KeyboardActions {
   readonly rotate: () => void;
   /** M: makes the selection a module. */
   readonly makeModule: () => void;
+  /** Q: the left button selects, as with Shift held, until a selection is started. */
+  readonly toggleSelect: () => void;
+  /** Shift+F: zooms to show everything in the world. */
+  readonly fitAll: () => void;
   /** Ctrl+C, Ctrl+X, Ctrl+V. */
   readonly clipboard: (action: 'copy' | 'cut' | 'paste') => void;
 }
@@ -51,8 +55,8 @@ const SHIFT_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
 
 /**
  * Tracks held pan keys and Shift, and handles hotbar shortcuts (0–9, R), the zoom keys (+, −),
- * the mouse button aliases (Space, Delete), the label key (T), Make module (M) and the
- * clipboard keys (Ctrl+C, Ctrl+X, Ctrl+V).
+ * the mouse button aliases (Space, Delete), the label key (T), Make module (M), the select
+ * cursor (Q), zoom to fit (Shift+F) and the clipboard keys (Ctrl+C, Ctrl+X, Ctrl+V).
  */
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
@@ -136,6 +140,10 @@ export class KeyboardInput {
       this.actions.rotate();
     } else if (event.code === 'KeyM' && !event.shiftKey && !event.repeat) {
       this.actions.makeModule();
+    } else if (event.code === 'KeyQ' && !event.shiftKey && !event.repeat) {
+      this.actions.toggleSelect();
+    } else if (event.code === 'KeyF' && event.shiftKey && !event.repeat) {
+      this.actions.fitAll();
     }
   };
 

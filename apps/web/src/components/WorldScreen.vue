@@ -33,6 +33,7 @@ const VIEW_KEYS: KeySection = {
   rows: [
     ['move', 'WASD', 'arrows'],
     ['zoom', '+', '−'],
+    ['fitAll', 'Shift+F'],
   ],
 };
 const MODULE_KEYS: KeySection = {
@@ -68,6 +69,7 @@ const BUILD_KEYS: readonly KeySection[] = [
     section: 'selecting',
     rows: [
       ['select', 'shiftDrag'],
+      ['selectCursor', 'Q'],
       ['paste', 'Ctrl+V'],
     ],
   },
@@ -81,6 +83,7 @@ const SELECT_KEYS: readonly KeySection[] = [
     section: 'selecting',
     rows: [
       ['select', 'shiftDrag'],
+      ['selectCursor', 'Q'],
       ['moveArea', 'leftDrag'],
       ['resizeArea', 'leftDrag'],
       ['dropArea', 'Esc', 'rightClick'],

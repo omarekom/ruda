@@ -82,14 +82,15 @@ export class Camera {
 
   /**
    * Centres an area of cells in the part of the view left free by `inset` (CSS px kept clear on
-   * each side, e.g. under the hotbar), zooming out as far as needed to show all of it there; it
-   * never zooms in.
+   * each side, e.g. under the hotbar), zooming out as far as needed to show all of it there. It
+   * zooms in only to fill the space, and then never past `zoomInUpTo` (a cell size), so by
+   * default it never zooms in.
    */
-  reveal(area: Rect, inset: Insets): void {
+  reveal(area: Rect, inset: Insets, zoomInUpTo = this.size): void {
     const freeWidth = this.width - inset.left - inset.right;
     const freeHeight = this.height - inset.top - inset.bottom;
     const fit = Math.min(freeWidth / area.width, freeHeight / area.height);
-    if (fit > 0) this.setCellSize(Math.min(this.size, fit));
+    if (fit > 0) this.setCellSize(Math.min(fit, Math.max(this.size, zoomInUpTo)));
     // The free part's middle lies off the view's middle by half the difference of the insets.
     const offsetX = (inset.left - inset.right) / 2 / this.size;
     const offsetY = (inset.top - inset.bottom) / 2 / this.size;

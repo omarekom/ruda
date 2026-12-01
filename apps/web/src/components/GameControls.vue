@@ -45,6 +45,7 @@ const SECTIONS: readonly (readonly [
       ['pan', 'middleDrag'],
       ['edge', 'screenEdge'],
       ['zoom', 'wheel', '+', '−'],
+      ['fitAll', 'Shift+F'],
     ],
   ],
   [
@@ -81,6 +82,7 @@ const SECTIONS: readonly (readonly [
     'selecting',
     [
       ['selectDrag', 'shiftDrag'],
+      ['selectCursor', 'Q'],
       ['moveArea', 'leftDrag'],
       ['resizeArea', 'leftDrag'],
       ['copy', 'Ctrl+C'],

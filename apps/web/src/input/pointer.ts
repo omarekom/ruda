@@ -38,6 +38,8 @@ export interface PointerActions {
    * is in hand.
    */
   readonly selecting: () => boolean;
+  /** Whether the next left press selects as if Shift were held (the select cursor, Q). */
+  readonly selectArmed: () => boolean;
   /**
    * The left button went down on areas, or with Shift held (`fresh`, starting a new selection),
    * at a point of the world (in cells, with fractions, so the edges of a selection can be
@@ -241,8 +243,9 @@ export class PointerInput {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     this.cursor = [event.offsetX, event.offsetY];
-    if (event.button === LEFT && (event.shiftKey || this.actions.selecting())) {
-      if (!this.beginArea(event.shiftKey)) return;
+    const fresh = event.shiftKey || this.actions.selectArmed();
+    if (event.button === LEFT && (fresh || this.actions.selecting())) {
+      if (!this.beginArea(fresh)) return;
     } else if (event.button === LEFT) {
       if (this.doubleClicked(event.timeStamp)) return;
       this.beginPrimary();

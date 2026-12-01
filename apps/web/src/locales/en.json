@@ -134,6 +134,8 @@
         "resizeArea": "Resize the selection (drag an edge or a corner)",
         "lastModule": "Take the last module again",
         "makeModule": "Make a module of the selection",
+        "fitAll": "Zoom to show the whole world",
+        "selectCursor": "Select with the next click or drag, without Shift",
         "openTemplate": "Go to a copy's template, to edit it"
       },
       "keys": {
@@ -179,6 +181,9 @@
         "levers": "Flipping levers back"
       },
       "title": "Loading world"
+    },
+    "view": {
+      "empty": "Nothing in this world yet"
     },
     "area": {
       "locked": "Part of module {name}",
@@ -423,6 +428,8 @@
       "nextControl": "Next button or field",
       "dropArea": "Deselect, or let go of the paste",
       "makeModule": "Make module",
+      "fitAll": "Show the whole world",
+      "selectCursor": "Select without Shift",
       "openTemplate": "Go to a copy's template"
     },
     "sections": {

@@ -32,6 +32,8 @@ describe('KeyboardInput', () => {
       slot: (index) => calls.push(`slot ${index}`),
       rotate: () => calls.push('rotate'),
       makeModule: () => calls.push('module'),
+      toggleSelect: () => calls.push('select'),
+      fitAll: () => calls.push('fit'),
       clipboard: (action) => calls.push(action),
     };
     input = new KeyboardInput(actions);
@@ -62,6 +64,13 @@ describe('KeyboardInput', () => {
     press('Digit1');
     expect(press('Digit0').defaultPrevented).toBe(true);
     expect(calls).toEqual(['module', 'rotate', 'slot 0', 'slot 9']);
+  });
+
+  it('turns the select cursor on with Q and fits the world with Shift+F, not plain F', () => {
+    press('KeyQ');
+    press('KeyF');
+    press('KeyF', { shiftKey: true });
+    expect(calls).toEqual(['select', 'fit']);
   });
 
   it('knows whether Shift is held', () => {

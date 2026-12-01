@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Simulation, type World } from '@ruda/core';
+import { contentBounds, Simulation, type World } from '@ruda/core';
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { TickLoop } from '../game/tickLoop';
 import { Camera } from '../renderer/camera';
@@ -30,17 +30,8 @@ let observer: ResizeObserver | undefined;
 const simulation = new Simulation(props.world);
 
 function boundsCenter(world: World): [number, number] {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  world.forEach((x, y) => {
-    minX = Math.min(minX, x);
-    minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x);
-    maxY = Math.max(maxY, y);
-  });
-  return minX > maxX ? [0.5, 0.5] : [(minX + maxX + 1) / 2, (minY + maxY + 1) / 2];
+  const bounds = contentBounds(world);
+  return bounds ? [bounds.x + bounds.width / 2, bounds.y + bounds.height / 2] : [0.5, 0.5];
 }
 
 function drawStill(): void {

@@ -1,4 +1,5 @@
 import {
+  contentBounds,
   History,
   instanceAt,
   placementsOf,
@@ -16,7 +17,7 @@ import {
 import type { SoundOutput } from '../audio/soundEngine';
 import { KeyboardInput } from '../input/keyboard';
 import { PointerInput } from '../input/pointer';
-import { Camera } from '../renderer/camera';
+import { Camera, DEFAULT_CELL_SIZE } from '../renderer/camera';
 import { crossfade } from '../renderer/crossfade';
 import { labelFontPx, labelPlate, MIN_LABEL_CELL_SIZE } from '../renderer/labels';
 import { Renderer } from '../renderer/renderer';
@@ -94,6 +95,8 @@ export class Game {
   private naming: Rect | undefined;
   /** The module last taken in hand, which Shift+E takes again. */
   private lastModule: number | undefined;
+  /** The select cursor (Q): the next left press starts a selection, as with Shift held. */
+  private selectArmed = false;
   /** Until when (performance.now) edits are ignored, after jumping to a template. */
   private editsPausedUntil = 0;
 
@@ -118,7 +121,7 @@ export class Game {
       notify: (key, values) => this.events.notify(key, values),
       cellSize: () => this.camera.cellSize,
       viewCenter: () => this.camera.center,
-      shiftHeld: () => this.keyboard.shiftHeld,
+      shiftHeld: () => this.selectsFresh,
     });
     this.pointer = new PointerInput(canvas, this.camera, hotbar, {
       execute: (command) => this.execute(command),
@@ -130,7 +133,12 @@ export class Game {
       destroyAt: (sx, sy) => this.destroyAt(sx, sy),
       editLabelAt: (sx, sy) => this.requestLabelEdit(sx, sy),
       selecting: () => this.areaInput,
-      areaPress: (wx, wy, fresh) => this.areas.press(wx, wy, fresh),
+      selectArmed: () => this.selectArmed,
+      areaPress: (wx, wy, fresh) => {
+        // Once a selection is started, the select cursor has done its job.
+        if (fresh) this.selectArmed = false;
+        this.areas.press(wx, wy, fresh);
+      },
       areaDrag: (x, y) => this.areas.dragTo(x, y),
       areaRelease: () => this.areas.release(),
       areaInterrupt: () => this.areas.interrupt(),
@@ -141,7 +149,7 @@ export class Game {
         const [width, height] = this.camera.viewSize;
         this.camera.zoomAt(width / 2, height / 2, factor);
       },
-      primary: () => this.pointer.primaryClick(this.keyboard.shiftHeld),
+      primary: () => this.pointer.primaryClick(this.selectsFresh),
       secondary: () => {
         if (this.areaInput) this.runAreaCommand('delete');
         else this.pointer.secondary();
@@ -156,6 +164,10 @@ export class Game {
         else rotateHeld(hotbar);
       },
       makeModule: () => this.runAreaCommand('module'),
+      toggleSelect: () => (this.selectArmed = !this.selectArmed),
+      fitAll: () => {
+        if (!this.fitAll()) this.events.warn('game.view.empty');
+      },
       clipboard: (action) => this.runAreaCommand(action),
     });
     this.loop = new TickLoop(
@@ -257,14 +269,21 @@ export class Game {
    * button, or choosing a block).
    */
   holdModule(module: number): void {
+    this.selectArmed = false;
     this.lastModule = module;
     this.areas.startModule(module);
   }
 
   /** Chooses a block in the hotbar, letting go of the selection and anything in hand. */
   chooseSlot(index: number): void {
+    this.selectArmed = false;
     this.areas.reset();
     selectSlot(this.hotbar, index);
+  }
+
+  /** Whether a left press starts a new selection: Shift is held, or the select cursor is on. */
+  private get selectsFresh(): boolean {
+    return this.keyboard.shiftHeld || this.selectArmed;
   }
 
   /** The left button works on areas while one is selected or something is in hand to place. */
@@ -281,10 +300,14 @@ export class Game {
   }
 
   /**
-   * Esc: drops what is in hand, or else the selection; false if there was nothing to let go
-   * of, so Esc can open the menu.
+   * Esc: turns the select cursor off, or else drops what is in hand, or else the selection;
+   * false if there was nothing to let go of, so Esc can open the menu.
    */
   escape(): boolean {
+    if (this.selectArmed) {
+      this.selectArmed = false;
+      return true;
+    }
     return this.areas.cancel();
   }
 
@@ -349,17 +372,35 @@ export class Game {
     return true;
   }
 
-  /** Brings the area into view, zooming out only, in the part of the view above the hotbar. */
-  private revealAbove(area: Rect): void {
+  /**
+   * Zooms to show everything in the world at once, above the hotbar: out as far as needed, and in
+   * to fill the view, but not past 100 % unless already closer. False for an empty world.
+   */
+  fitAll(): boolean {
+    const bounds = contentBounds(this.simulation.blocks);
+    if (!bounds) return false;
+    this.revealAbove(bounds, Math.max(this.camera.cellSize, DEFAULT_CELL_SIZE));
+    return true;
+  }
+
+  /**
+   * Brings the area into view in the part of the view above the hotbar, zooming out as needed
+   * and in only up to `zoomInUpTo` (a cell size; by default not at all).
+   */
+  private revealAbove(area: Rect, zoomInUpTo?: number): void {
     const [, viewHeight] = this.camera.viewSize;
     // The hotbar covers the bottom of the view, so what is shown stays above it.
     const underHotbar = this.hotbarTop === undefined ? 0 : viewHeight - this.hotbarTop;
-    this.camera.reveal(area, {
-      top: SHOW_MARGIN_PX,
-      right: SHOW_MARGIN_PX,
-      bottom: Math.max(SHOW_MARGIN_PX, underHotbar + SHOW_MARGIN_PX / 2),
-      left: SHOW_MARGIN_PX,
-    });
+    this.camera.reveal(
+      area,
+      {
+        top: SHOW_MARGIN_PX,
+        right: SHOW_MARGIN_PX,
+        bottom: Math.max(SHOW_MARGIN_PX, underHotbar + SHOW_MARGIN_PX / 2),
+        left: SHOW_MARGIN_PX,
+      },
+      zoomInUpTo,
+    );
   }
 
   /** Renames the module: its name is the label in the top left cell of its source. */
