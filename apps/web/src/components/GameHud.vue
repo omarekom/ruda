@@ -8,7 +8,7 @@ import {
   type HotbarSpan,
   type HotbarState,
 } from '../game/hotbar';
-import type { Notice } from '../game/notice';
+import { noticeShownMs, type Notice } from '../game/notice';
 import { focusHoveredButton, isArrowKey, moveFocus } from '../input/focusNavigation';
 import ActionBar from './ActionBar.vue';
 import GameControls from './GameControls.vue';
@@ -19,7 +19,6 @@ import ThemeToggle from './ThemeToggle.vue';
 import VolumeSlider from './VolumeSlider.vue';
 
 const NAME_SHOWN_MS = 1400;
-const TOAST_SHOWN_MS = 1400;
 
 const props = defineProps<{
   hotbar: HotbarState;
@@ -120,7 +119,7 @@ watch(
     };
     toastShown.value = true;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toastShown.value = false), TOAST_SHOWN_MS);
+    toastTimer = setTimeout(() => (toastShown.value = false), noticeShownMs(toast.value.text));
   },
 );
 
