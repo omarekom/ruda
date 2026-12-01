@@ -42,7 +42,8 @@ const modules = computed(() => {
   void revision.value;
   const { blocks } = props.game;
   return [...blocks.modules]
-    .sort((a, b) => a.id - b.id)
+    // Ids only grow, so the newest module comes first.
+    .sort((a, b) => b.id - a.id)
     .map((source) => ({
       id: source.id,
       label: moduleName(blocks, source.id) ?? '',
