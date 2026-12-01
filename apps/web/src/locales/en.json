@@ -216,7 +216,7 @@
     "panelNames": {
       "info": "info",
       "contents": "contents",
-      "map": "map"
+      "overview": "overview"
     },
     "time": {
       "label": "Time",
@@ -227,8 +227,8 @@
       "fast": "Fast ({ticks} ticks/s)",
       "max": "As fast as the browser can"
     },
-    "map": {
-      "title": "Map",
+    "overview": {
+      "title": "Overview",
       "hint": "Click to look there"
     },
     "contents": {

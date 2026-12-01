@@ -106,7 +106,7 @@ const DEBUG_KEYS: KeySection = {
   rows: [
     ['pause', 'P'],
     ['step', '.'],
-    ['panels', 'I', 'C', 'N'],
+    ['panels', 'I', 'C', 'O'],
   ],
 };
 const MENU_KEYS: readonly KeyRow[] = [

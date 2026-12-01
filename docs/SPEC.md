@@ -185,9 +185,9 @@ Extra information and control over time, for understanding and testing circuits.
 - Turned on and off with `/` or from the menu; bottom right, an **Exit debug** button with its `/` key cap turns it off too. The game stays fully playable while it is on.
 - Top left, a block of text like a game's debug screen, headed with the game version (e.g. "Ruda 1.0.2 debug"): tick, speed, measured ticks per second, the cell under the cursor (x, y) and the block there with its state (facing, on/off, lit, delay…; a crossing shows its horizontal and vertical channel separately, horizontal first, e.g. "on / off"; a delayer its delay and the signals travelling through it, output first, e.g. "4 ticks · 0110"), and the camera's position and zoom. The box keeps its width as the values change, so it does not jump.
 - At the top in the middle, time control as a row of pixel-icon buttons in the game's blocky style: **step** (one tick), **pause**, **normal speed** (10 ticks/s), **fast** (3×, 30 ticks/s) and **max** (as many ticks as the browser manages). The chosen one looks pressed in and lit. Step works only while paused; otherwise it is greyed out and its tooltip says it is available only while paused. Keys: P pauses and resumes at the chosen speed, `.` steps one tick while paused (otherwise it does nothing); both are in the tooltips, Controls and the `?` overlay. Turning debug mode off returns to normal speed.
-- Bottom left, switches for panels that are hidden by default, each with its key: **I** the information text, **C** the world's contents (block counts per type), **N** a minimap (not M, which makes a module) (clicking it moves the view there). They work with the mouse as well.
+- Bottom left, switches for panels that are hidden by default, each with its key: **I** the information text, **C** the world's contents (block counts per type), **O** an overview of the world, a small map (clicking it moves the view there). They work with the mouse as well.
 
-Still to decide: tuning debug mode and its map; overlays such as chunk borders and highlighted wire networks; better keys if the letters clash with the game later.
+Still to decide: tuning debug mode and its overview; overlays such as chunk borders and highlighted wire networks; better keys if the letters clash with the game later.
 
 ## Upcoming
 

@@ -2,8 +2,8 @@ import { WORLD_MAX, WORLD_MIN, type Block, type ReadonlyWorld } from '@ruda/core
 import type { Camera } from './camera';
 import type { Skin } from './skins/skin';
 
-/** Pixels per cell on the minimap. */
-export const MINIMAP_SCALE = 3;
+/** Pixels per cell on the overview. */
+export const OVERVIEW_SCALE = 3;
 
 function colorOf(block: Block, skin: Skin): string {
   switch (block.type) {
@@ -19,7 +19,7 @@ function colorOf(block: Block, skin: Skin): string {
 }
 
 /** Draws the blocks around the camera at a fixed small scale, with the visible area outlined. */
-export function drawMinimap(
+export function drawOverview(
   canvas: HTMLCanvasElement,
   world: ReadonlyWorld,
   camera: Camera,
@@ -36,10 +36,10 @@ export function drawMinimap(
   g.clearRect(0, 0, width, height);
 
   const [centerX, centerY] = camera.center;
-  const toX = (x: number): number => width / 2 + (x - centerX) * MINIMAP_SCALE;
-  const toY = (y: number): number => height / 2 + (y - centerY) * MINIMAP_SCALE;
-  const halfW = width / 2 / MINIMAP_SCALE;
-  const halfH = height / 2 / MINIMAP_SCALE;
+  const toX = (x: number): number => width / 2 + (x - centerX) * OVERVIEW_SCALE;
+  const toY = (y: number): number => height / 2 + (y - centerY) * OVERVIEW_SCALE;
+  const halfW = width / 2 / OVERVIEW_SCALE;
+  const halfH = height / 2 / OVERVIEW_SCALE;
   world.forEachInRect(
     Math.max(WORLD_MIN, Math.floor(centerX - halfW)),
     Math.max(WORLD_MIN, Math.floor(centerY - halfH)),
@@ -50,7 +50,7 @@ export function drawMinimap(
       const color = colorOf(block, skin);
       g.globalAlpha = color === skin.ink ? 0.4 : 1;
       g.fillStyle = color;
-      g.fillRect(toX(x), toY(y), MINIMAP_SCALE, MINIMAP_SCALE);
+      g.fillRect(toX(x), toY(y), OVERVIEW_SCALE, OVERVIEW_SCALE);
     },
   );
 
@@ -61,13 +61,13 @@ export function drawMinimap(
   g.strokeRect(
     Math.round(toX(view.minX)) + 0.5,
     Math.round(toY(view.minY)) + 0.5,
-    (view.maxX - view.minX + 1) * MINIMAP_SCALE,
-    (view.maxY - view.minY + 1) * MINIMAP_SCALE,
+    (view.maxX - view.minX + 1) * OVERVIEW_SCALE,
+    (view.maxY - view.minY + 1) * OVERVIEW_SCALE,
   );
 }
 
-/** The world point under a click on the minimap. */
-export function minimapToWorld(
+/** The world point under a click on the overview. */
+export function overviewToWorld(
   canvas: HTMLCanvasElement,
   camera: Camera,
   px: number,
@@ -75,7 +75,7 @@ export function minimapToWorld(
 ): [number, number] {
   const [centerX, centerY] = camera.center;
   return [
-    centerX + (px - canvas.clientWidth / 2) / MINIMAP_SCALE,
-    centerY + (py - canvas.clientHeight / 2) / MINIMAP_SCALE,
+    centerX + (px - canvas.clientWidth / 2) / OVERVIEW_SCALE,
+    centerY + (py - canvas.clientHeight / 2) / OVERVIEW_SCALE,
   ];
 }

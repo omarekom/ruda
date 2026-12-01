@@ -7,13 +7,13 @@ import { inspect, type Inspection } from '../game/inspect';
 import { MAX_SPEED, TICKS_PER_SECOND } from '../game/tickLoop';
 import { APP_VERSION } from '../version';
 import { DEFAULT_CELL_SIZE } from '../renderer/camera';
-import { drawMinimap, minimapToWorld } from '../renderer/minimap';
+import { drawOverview, overviewToWorld } from '../renderer/overview';
 import type { Skin } from '../renderer/skins/skin';
 import PixelIcon from './PixelIcon.vue';
 
 const INFO_INTERVAL_MS = 100;
 const RATE_INTERVAL_MS = 500;
-const MINIMAP_INTERVAL_MS = 200;
+const OVERVIEW_INTERVAL_MS = 200;
 const CONTENTS_INTERVAL_MS = 1000;
 const SPEEDS = [
   { speed: 1, icon: 'play', tip: 'debug.time.normal' },
@@ -22,11 +22,11 @@ const SPEEDS = [
 ] as const;
 const DIRECTION_NAMES = ['north', 'east', 'south', 'west'] as const;
 
-type Panel = 'info' | 'contents' | 'map';
+type Panel = 'info' | 'contents' | 'overview';
 const PANELS: readonly { readonly panel: Panel; readonly key: string; readonly code: string }[] = [
   { panel: 'info', key: 'I', code: 'KeyI' },
   { panel: 'contents', key: 'C', code: 'KeyC' },
-  { panel: 'map', key: 'N', code: 'KeyN' },
+  { panel: 'overview', key: 'O', code: 'KeyO' },
 ];
 
 const props = defineProps<{
@@ -46,7 +46,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 
-const shown = ref<Record<Panel, boolean>>({ info: true, contents: false, map: false });
+const shown = ref<Record<Panel, boolean>>({ info: true, contents: false, overview: false });
 const tick = ref(0);
 const rate = ref(0);
 const cell = shallowRef<readonly [number, number]>();
@@ -57,7 +57,7 @@ const selection = shallowRef<Rect>();
 const moduleText = ref('–');
 const counts = shallowRef<readonly (readonly [BlockType, number])[]>([]);
 const total = ref(0);
-const minimap = useTemplateRef<HTMLCanvasElement>('minimap');
+const overview = useTemplateRef<HTMLCanvasElement>('overview');
 const timers: ReturnType<typeof setInterval>[] = [];
 let rateSample = { tick: 0, at: 0 };
 
@@ -98,14 +98,15 @@ function refreshContents(): void {
   total.value = props.game.blocks.blockCount;
 }
 
-function refreshMinimap(): void {
-  if (minimap.value) drawMinimap(minimap.value, props.game.blocks, props.game.camera, props.skin);
+function refreshOverview(): void {
+  if (overview.value)
+    drawOverview(overview.value, props.game.blocks, props.game.camera, props.skin);
 }
 
-function onMinimapClick(event: MouseEvent): void {
-  if (!minimap.value) return;
+function onOverviewClick(event: MouseEvent): void {
+  if (!overview.value) return;
   props.game.camera.centerOn(
-    ...minimapToWorld(minimap.value, props.game.camera, event.offsetX, event.offsetY),
+    ...overviewToWorld(overview.value, props.game.camera, event.offsetX, event.offsetY),
   );
 }
 
@@ -159,7 +160,7 @@ onMounted(() => {
   timers.push(
     setInterval(refreshInfo, INFO_INTERVAL_MS),
     setInterval(refreshRate, RATE_INTERVAL_MS),
-    setInterval(refreshMinimap, MINIMAP_INTERVAL_MS),
+    setInterval(refreshOverview, OVERVIEW_INTERVAL_MS),
     setInterval(refreshContents, CONTENTS_INTERVAL_MS),
   );
   window.addEventListener('keydown', onKeyDown);
@@ -254,13 +255,13 @@ onBeforeUnmount(() => {
     </button>
 
     <div class="bottom">
-      <section v-if="shown.map" class="panel blocky-panel">
-        <h2>{{ t('debug.map.title') }}</h2>
+      <section v-if="shown.overview" class="panel blocky-panel">
+        <h2>{{ t('debug.overview.title') }}</h2>
         <canvas
-          ref="minimap"
-          class="minimap"
-          :data-tip="t('debug.map.hint')"
-          @click="onMinimapClick"
+          ref="overview"
+          class="overview"
+          :data-tip="t('debug.overview.hint')"
+          @click="onOverviewClick"
         />
       </section>
       <section v-if="shown.contents" class="panel blocky-panel">
@@ -420,7 +421,7 @@ b {
   font: 14px var(--font-pixel);
 }
 
-.minimap {
+.overview {
   display: block;
   width: 100%;
   height: 150px;
@@ -429,7 +430,7 @@ b {
   cursor: pointer;
 }
 
-.minimap[data-tip]::after {
+.overview[data-tip]::after {
   top: auto;
   bottom: calc(100% + 8px);
 }

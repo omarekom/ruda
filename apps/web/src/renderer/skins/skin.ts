@@ -40,7 +40,7 @@ export interface Skin {
   readonly background: string;
   readonly grid: string;
   readonly hover: string;
-  /** A neutral foreground colour, e.g. for inert blocks on the minimap. */
+  /** A neutral foreground colour, e.g. for inert blocks on the overview. */
   readonly ink: string;
   /**
    * How the light is blended in. All lights are added up at `strength`, then blended with
