@@ -296,19 +296,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 
         <div v-if="selected" class="detail">
           <canvas ref="detailPreview" class="large" />
-          <input
-            v-if="nameDraft !== undefined"
-            ref="nameField"
-            v-model="nameDraft"
-            class="title name-field"
-            :maxlength="MAX_LABEL_LENGTH"
-            :aria-label="t('modules.rename')"
-            @input="nameError = undefined"
-            @blur="saveName(true)"
-          />
-          <p v-if="nameDraft !== undefined && nameError" class="name-error" role="alert">
-            {{ nameError }}
-          </p>
+          <template v-if="nameDraft !== undefined">
+            <input
+              ref="nameField"
+              v-model="nameDraft"
+              class="title name-field"
+              :maxlength="MAX_LABEL_LENGTH"
+              :aria-label="t('modules.rename')"
+              @input="nameError = undefined"
+              @blur="saveName(true)"
+            />
+            <p v-if="nameError" class="name-error" role="alert">{{ nameError }}</p>
+          </template>
           <button
             v-else
             type="button"
