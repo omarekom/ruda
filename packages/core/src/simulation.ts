@@ -51,6 +51,7 @@ import {
   instanceAt,
   holdsPiston,
   instanceRect,
+  moduleNamed,
   placementsOf,
   placementsThrough,
   sameStructure,
@@ -169,6 +170,15 @@ export class Simulation {
   private checkCell(command: CellCommand): Refusal | undefined {
     const { x, y } = command;
     if (!isInWorld(x, y)) return { reason: 'outside' };
+    if (command.kind === 'label' && command.text !== '') {
+      // The label in a source's top left cell is the module's name, which must be its own.
+      const source = sourceAt(this.world, x, y);
+      const taken =
+        source?.x === x && source.y === y
+          ? moduleNamed(this.world, command.text, source.id)
+          : undefined;
+      if (taken !== undefined) return { reason: 'name_taken', module: taken };
+    }
     const instance = instanceAt(this.world, x, y);
     if (!instance) return undefined;
     if (command.kind === 'interact') {

@@ -95,6 +95,28 @@ export function moduleName(world: ReadonlyWorld, id: number): string | undefined
   return source && world.label(source.x, source.y);
 }
 
+/**
+ * Whether two names would name the same module. Names that differ only in case are too easily
+ * mistaken for each other, so they count as the same.
+ */
+export function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** A module other than `except` already called `name`, if there is one. */
+export function moduleNamed(
+  world: ReadonlyWorld,
+  name: string,
+  except?: number,
+): number | undefined {
+  for (const source of world.modules) {
+    if (source.id === except) continue;
+    const other = world.label(source.x, source.y);
+    if (other !== undefined && sameName(other, name)) return source.id;
+  }
+  return undefined;
+}
+
 /** A grid of buckets, so finding the area at a cell does not go through every area. */
 class AreaIndex<T> {
   private static readonly BUCKET = 32;

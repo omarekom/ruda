@@ -13,7 +13,14 @@ import {
   type Rect,
   type Rotation,
 } from './coords';
-import { findCycle, instanceAt, instanceRect, MAX_AREA_SIZE, rotateBlock } from './modules';
+import {
+  findCycle,
+  instanceAt,
+  instanceRect,
+  MAX_AREA_SIZE,
+  rotateBlock,
+  sameName,
+} from './modules';
 import { pistonPartner } from './pistons';
 import type { Instance, ModuleArea, ReadonlyWorld } from './world';
 
@@ -87,7 +94,9 @@ export type Refusal =
   /** The world no longer holds what the edit removes (time went on since). */
   | { readonly reason: 'changed' }
   /** A description that is too long or holds control characters. */
-  | { readonly reason: 'invalid_text' };
+  | { readonly reason: 'invalid_text' }
+  /** Another module, `module`, already has that name. */
+  | { readonly reason: 'name_taken'; readonly module: number };
 
 export const EMPTY_CONTENT: AreaContent = { blocks: [], labels: [], instances: [], modules: [] };
 
@@ -336,7 +345,37 @@ export function reversePatch(patch: Patch): Patch {
  * up inside itself, and copies and moved sources land on free cells.
  */
 export function checkPatch(world: ReadonlyWorld, patch: Patch): Refusal | undefined {
-  return checkLayout(world, patch) ?? checkFreeAreas(world, patch);
+  return checkLayout(world, patch) ?? checkFreeAreas(world, patch) ?? checkNames(world, patch);
+}
+
+/**
+ * No two modules may share a name. Only modules whose name the patch changes are checked (a
+ * new module, a label put into or taken from a source's corner, an undone deletion), so a
+ * file that already held the same name twice can still be edited.
+ */
+function checkNames(world: ReadonlyWorld, { remove, add }: Patch): Refusal | undefined {
+  if (remove.labels.length + add.labels.length + add.modules.length === 0) return undefined;
+  const addedLabels = new Map(add.labels.map(([x, y, text]) => [cellKey(x, y), text]));
+  const removedLabels = new Set(remove.labels.map(([x, y]) => cellKey(x, y)));
+  const labelAfter = (x: number, y: number): string | undefined => {
+    const key = cellKey(x, y);
+    return addedLabels.get(key) ?? (removedLabels.has(key) ? undefined : world.label(x, y));
+  };
+  const removedModules = new Set(remove.modules.map(({ id }) => id));
+  const after = [
+    ...[...world.modules].filter(({ id }) => !removedModules.has(id)),
+    ...add.modules,
+  ].map((source) => ({ id: source.id, name: labelAfter(source.x, source.y) }));
+  for (const { id, name } of after) {
+    if (name === undefined) continue;
+    const before = world.module(id);
+    if (before && world.label(before.x, before.y) === name) continue;
+    const other = after.find(
+      (module) => module.id !== id && module.name !== undefined && sameName(module.name, name),
+    );
+    if (other) return { reason: 'name_taken', module: other.id };
+  }
+  return undefined;
 }
 
 /**
