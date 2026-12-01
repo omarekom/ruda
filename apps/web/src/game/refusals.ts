@@ -34,6 +34,8 @@ export function refusalNotice(
       return { key: 'game.area.coversName' };
     case 'splits_piston':
       return { key: 'game.area.splitsPiston' };
+    case 'name_taken':
+      return { key: 'game.area.nameTaken', values: { name: nameOf(refusal.module) } };
     case 'invalid_text':
       return { key: 'game.area.invalidText' };
     case 'changed':

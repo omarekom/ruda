@@ -131,7 +131,7 @@ export class Game {
       },
       primary: () => this.pointer.primaryClick(),
       secondary: () => {
-        if (hotbar.mode === 'select') this.areas.run('delete');
+        if (hotbar.mode === 'select') this.runAreaCommand('delete');
         else this.pointer.secondary();
       },
       editLabel: () => {
@@ -361,6 +361,12 @@ export class Game {
   renameModule(module: number, name: string): boolean {
     const source = this.simulation.blocks.module(module);
     return source !== undefined && this.setLabel(source.x, source.y, name);
+  }
+
+  /** Why the module cannot be given the name (another module has it), if it cannot. */
+  renameRefusal(module: number, name: string): Refusal | undefined {
+    const source = this.simulation.blocks.module(module);
+    return source && this.simulation.check({ kind: 'label', x: source.x, y: source.y, text: name });
   }
 
   /** Sets the module's description; an empty text removes it. */

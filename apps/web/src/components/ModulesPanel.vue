@@ -79,21 +79,41 @@ function saveDraft(): void {
 
 /** The name being typed in place of the title, while it is edited. */
 const nameDraft = ref<string>();
+/** Why the name being typed cannot be kept (another module has it), shown under the field. */
+const nameError = ref<string>();
 
 async function editName(): Promise<void> {
   nameDraft.value = selected.value?.label ?? '';
+  nameError.value = undefined;
   await nextTick();
   nameField.value?.select();
 }
 
-/** The name is the label in the template's top left cell, so renaming edits that label. */
-function saveName(): void {
+/**
+ * The name is the label in the template's top left cell, so renaming edits that label. A name
+ * another module has is kept in the field with the reason under it while the player goes on
+ * in the panel (`keepRefused`); otherwise it is given up, and the game says why.
+ */
+function saveName(keepRefused = false): boolean {
   const module = selected.value;
   const text = nameDraft.value?.replace(/\p{Cc}/gu, '').trim();
+  if (!module || text === undefined || text === module.label) {
+    nameDraft.value = undefined;
+    return true;
+  }
+  const refusal = props.game.renameRefusal(module.id, text);
+  if (keepRefused && refusal?.reason === 'name_taken') {
+    nameError.value = t('game.area.nameTaken', { name: nameOfModule(refusal.module) });
+    return false;
+  }
   nameDraft.value = undefined;
-  if (!module || text === undefined || text === module.label) return;
   props.game.renameModule(module.id, text);
   revision.value++;
+  return true;
+}
+
+function nameOfModule(id: number): string {
+  return modules.value.find((module) => module.id === id)?.name ?? '';
 }
 
 function cancelName(): void {
@@ -150,7 +170,8 @@ function removeModule(module: number): void {
   const next = modules.value[Math.min(index, modules.value.length - 1)];
   selectedId.value = next?.id;
   draft.value = next?.description ?? '';
-  void nextTick(() => (cards()[Math.max(0, index - 1)] ?? focusables()[0])?.focus());
+  // The card that took its place is chosen, so it takes the focus (focusing a card chooses it).
+  void nextTick(() => (cards()[Math.min(index, cards().length - 1)] ?? focusables()[0])?.focus());
 }
 
 /** A module's source as it is now, drawn into the canvas. */
@@ -193,8 +214,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.target === nameField.value && (event.key === 'Escape' || event.key === 'Enter')) {
     // Esc gives up the new name, Enter keeps it; neither closes the panel.
     event.preventDefault();
-    if (event.key === 'Enter') saveName();
-    cancelName();
+    if (event.key === 'Escape' || saveName(true)) cancelName();
   } else if (event.key === 'Escape') {
     event.preventDefault();
     close();
@@ -279,8 +299,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
             :maxlength="MAX_LABEL_LENGTH"
             :placeholder="t('modules.unnamed', { id: selected.id })"
             :aria-label="t('modules.rename')"
-            @blur="saveName"
+            @input="nameError = undefined"
+            @blur="saveName(true)"
           />
+          <p v-if="nameDraft !== undefined && nameError" class="name-error" role="alert">
+            {{ nameError }}
+          </p>
           <button
             v-else
             type="button"
@@ -498,6 +522,13 @@ h1 {
 .name-button:focus-visible {
   border-color: #45464d;
   outline: none;
+}
+
+/* Under the name field, in the orange of the game's warnings. */
+.name-error {
+  margin: 0;
+  color: #ffb74d;
+  font-size: 20px;
 }
 
 /* Selected text in the fields takes the buttons' blue, not the browser's. */
