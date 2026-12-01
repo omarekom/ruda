@@ -304,31 +304,25 @@ export class Game {
     return source && { module: source.id, source: true };
   }
 
-  /** Selects the module's source and brings it into view. */
-  selectSource(module: number): void {
-    const source = this.simulation.blocks.module(module);
-    if (!source) return;
-    this.areas.select(source);
-    this.revealAbove(source);
-  }
-
   /** Dissolves the module, keeping the blocks of its source; refused while it is used. */
   dissolveModule(module: number): boolean {
     return this.execute({ kind: 'dissolveModule', module });
   }
 
-  /** Shows the module's source and every copy of it at once, and makes them flash. */
-  showModule(module: number): void {
-    const world = this.simulation.blocks;
-    const source = world.module(module);
+  /** Brings the module's source (its template) into view and makes the module flash. */
+  showTemplate(module: number): void {
+    const source = this.simulation.blocks.module(module);
     if (!source) return;
-    let [left, top, right, bottom] = [
-      source.x,
-      source.y,
-      source.x + source.width,
-      source.y + source.height,
-    ];
-    for (const placement of placementsOf(world, module)) {
+    this.revealAbove(source);
+    this.flashModule(module);
+  }
+
+  /** Brings every copy of the module into view at once, nested ones too, and makes them flash. */
+  showUses(module: number): void {
+    const placements = placementsOf(this.simulation.blocks, module);
+    if (placements.length === 0) return;
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const placement of placements) {
       const [width, height] = rotatedSize(placement.width, placement.height, placement.rotation);
       left = Math.min(left, placement.x);
       top = Math.min(top, placement.y);
@@ -347,11 +341,10 @@ export class Game {
     const world = this.simulation.blocks;
     const instance = instanceAt(world, x, y);
     const block = world.get(x, y);
-    if (!instance || (block && isInteractive(block))) return false;
-    const source = world.module(instance.module);
-    if (!source) return false;
-    this.revealAbove(source);
-    this.flashModule(instance.module);
+    if (!instance || (block && isInteractive(block)) || !world.module(instance.module)) {
+      return false;
+    }
+    this.showTemplate(instance.module);
     this.editsPausedUntil = performance.now() + JUMP_EDIT_PAUSE_MS;
     return true;
   }

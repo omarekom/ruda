@@ -19,8 +19,8 @@ import type { Skin } from '../renderer/skins/skin';
 const KEYS: readonly KeyRow[] = [
   ['moduleCards', 'arrows'],
   ['holdModule', 'Enter'],
-  ['findModule', 'F'],
-  ['selectSource', 'S'],
+  ['showTemplate', 'T'],
+  ['showUses', 'U'],
   ['dissolveModule', 'delete'],
   ['nextControl', 'Tab'],
   ['close', 'E', 'Esc'],
@@ -159,19 +159,19 @@ function hold(module: number): void {
   emit('hold', module);
 }
 
-/** Zooms out to the module's template and all its copies, behind the closed panel. */
-function show(module: number): void {
+/** Closes the panel and brings the module's template into view, to be edited there. */
+function showTemplate(module: number): void {
   saveName();
   saveDraft();
-  props.game.showModule(module);
+  props.game.showTemplate(module);
   emit('close');
 }
 
-/** Closes the panel with the module's source selected, to move, copy or resize it. */
-function selectSource(module: number): void {
+/** Closes the panel and brings every copy of the module into view, flashing. */
+function showUses(module: number): void {
   saveName();
   saveDraft();
-  props.game.selectSource(module);
+  props.game.showUses(module);
   emit('close');
 }
 
@@ -245,12 +245,12 @@ function onKeyDown(event: KeyboardEvent): void {
   } else if (isArrowKey(event.key)) {
     event.preventDefault();
     moveFocus(cards(), event.key);
-  } else if (event.code === 'KeyF' && selectedId.value !== undefined) {
+  } else if (event.code === 'KeyT' && selectedId.value !== undefined) {
     event.preventDefault();
-    show(selectedId.value);
-  } else if (event.code === 'KeyS' && selectedId.value !== undefined) {
+    showTemplate(selectedId.value);
+  } else if (event.code === 'KeyU' && selected.value && selected.value.uses > 0) {
     event.preventDefault();
-    selectSource(selectedId.value);
+    showUses(selected.value.id);
   } else if (event.key === 'Delete' && selected.value && selected.value.uses === 0) {
     event.preventDefault();
     dissolveModule(selected.value.id);
@@ -350,12 +350,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
           <button type="button" class="blocky-button" @click="hold(selected.id)">
             {{ t('modules.place') }}
           </button>
-          <button type="button" class="blocky-button" @click="show(selected.id)">
-            {{ t('modules.show') }}
+          <button type="button" class="blocky-button" @click="showTemplate(selected.id)">
+            {{ t('modules.showTemplate') }}
           </button>
-          <button type="button" class="blocky-button" @click="selectSource(selected.id)">
-            {{ t('modules.select') }}
-          </button>
+          <span class="tip-above" :data-tip="selected.uses > 0 ? undefined : t('modules.noUses')">
+            <button
+              type="button"
+              class="blocky-button"
+              :disabled="selected.uses === 0"
+              @click="showUses(selected.id)"
+            >
+              {{ t('modules.showUses') }}
+            </button>
+          </span>
           <span
             class="tip-above"
             :data-tip="
