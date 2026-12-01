@@ -198,6 +198,7 @@ Packages of work, in no particular order.
 - Mirrored copies.
 - Modules travelling with copied areas and creations between worlds, and a library of modules.
 - Faster simulation of modules used many times.
+- While a paste or a module is in hand, the hotbar slides down out of view and its place takes a bar with only what can be done now: place, turn, let go (with their keys), instead of the line above the hotbar. The hotbar's slots are secondary then and only confuse; it slides back up once nothing is in hand.
 
 ### Library
 
