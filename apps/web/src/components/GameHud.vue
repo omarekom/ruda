@@ -295,18 +295,15 @@ function toggleDebug(): void {
   bottom: 0;
   left: 50%;
   translate: -50% 0;
+  /* It fades in and out gradually over the whole slide. */
   transition:
     transform var(--strip-motion),
-    opacity 0.22s ease-out;
+    opacity 0.38s ease-in-out;
 }
 
-/* Coming in, it is seen at once; leaving, it fades over the second half of the slide. */
 .action-bar.away {
   opacity: 0;
   transform: translateY(calc(-1 * var(--strip-shift)));
-  transition:
-    transform var(--strip-motion),
-    opacity 0.2s ease-in 0.12s;
 }
 
 @media (prefers-reduced-motion: reduce) {
