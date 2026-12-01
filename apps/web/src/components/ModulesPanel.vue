@@ -27,8 +27,13 @@ const KEYS: readonly KeyRow[] = [
   ['help', '?'],
 ];
 
-const props = defineProps<{ game: Game; skin: Skin }>();
-const emit = defineEmits<{ hold: [module: number]; close: [] }>();
+const props = defineProps<{
+  game: Game;
+  skin: Skin;
+  /** The module chosen when the panel was last open, chosen again if it still exists. */
+  chosen: number | undefined;
+}>();
+const emit = defineEmits<{ choose: [module: number]; hold: [module: number]; close: [] }>();
 const { t } = useI18n();
 const panel = useTemplateRef<HTMLElement>('panel');
 const detailPreview = useTemplateRef<HTMLCanvasElement>('detailPreview');
@@ -56,7 +61,9 @@ const modules = computed(() => {
   );
 });
 
-const selectedId = ref(modules.value[0]?.id);
+const selectedId = ref(
+  modules.value.find((module) => module.id === props.chosen)?.id ?? modules.value[0]?.id,
+);
 const selected = computed(() => modules.value.find((module) => module.id === selectedId.value));
 /** The description being edited for the selected module; saved when it loses the focus. */
 const draft = ref(selected.value?.description ?? '');
@@ -124,9 +131,11 @@ function nameOfModule(id: number): string {
 function cancelName(): void {
   nameDraft.value = undefined;
   // The field is gone; the focus goes back to the chosen card instead of the page.
-  cards()
-    .find((card) => card.classList.contains('selected'))
-    ?.focus();
+  selectedCard()?.focus();
+}
+
+function selectedCard(): HTMLElement | undefined {
+  return cards().find((card) => card.classList.contains('selected'));
 }
 
 function select(module: number): void {
@@ -134,6 +143,7 @@ function select(module: number): void {
   saveName();
   saveDraft();
   selectedId.value = module;
+  emit('choose', module);
   draft.value = selected.value?.description ?? '';
 }
 
@@ -174,6 +184,7 @@ function dissolveModule(module: number): void {
   revision.value++;
   const next = modules.value[Math.min(index, modules.value.length - 1)];
   selectedId.value = next?.id;
+  if (next) emit('choose', next.id);
   draft.value = next?.description ?? '';
   // The card that took its place is chosen, so it takes the focus (focusing a card chooses it).
   void nextTick(() => (cards()[Math.min(index, cards().length - 1)] ?? focusables()[0])?.focus());
@@ -259,7 +270,7 @@ onMounted(async () => {
   if (detailPreview.value && selectedId.value !== undefined) {
     drawPreview(detailPreview.value, selectedId.value);
   }
-  (cards()[0] ?? focusables()[0])?.focus();
+  (selectedCard() ?? focusables()[0])?.focus();
 });
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 </script>

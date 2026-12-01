@@ -136,6 +136,8 @@ const notice = ref<Notice>();
 const leaving = ref(false);
 const menuOpen = ref(false);
 const modulesOpen = ref(false);
+/** The module last chosen in the modules panel, chosen again when it opens. */
+const panelModule = ref<number>();
 const debugOn = ref(false);
 /** Debug mode's own control over time; without it the game runs at normal speed. */
 const debugPaused = ref(false);
@@ -423,6 +425,8 @@ onBeforeUnmount(() => {
       v-if="modulesOpen && game"
       :game="game"
       :skin="worldSkin"
+      :chosen="panelModule"
+      @choose="panelModule = $event"
       @hold="holdModule"
       @close="modulesOpen = false"
     />
