@@ -193,7 +193,7 @@ function toggleDebug(): void {
       {{ nameText }}
     </p>
     <!-- While an area is selected or something is in hand, the hotbar slides down out of view
-         and the action bar, with only what can be done now, slides up in its place. -->
+         and the action bar, with only what can be done now, settles in its place from above. -->
     <div ref="dock" class="dock">
       <GameHotbar
         class="docked"
@@ -272,6 +272,11 @@ function toggleDebug(): void {
   transform: translateX(-50%);
 }
 
+/*
+ * The hotbar slides down out of view; once it is mostly gone, the action bar comes in from a
+ * little above, fading in as it settles, so the two never cross. Going back, the action bar
+ * lifts and fades first and the hotbar slides up after it.
+ */
 .docked {
   transition: transform 0.18s ease-in-out;
 }
@@ -281,15 +286,30 @@ function toggleDebug(): void {
   transform: translateY(calc(100% + 24px));
 }
 
+.docked:not(.away) {
+  transition-delay: 0.1s;
+}
+
 .action-bar {
   position: absolute;
   bottom: 0;
   left: 50%;
   translate: -50% 0;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+
+.action-bar.away {
+  opacity: 0;
+  transform: translateY(-14px);
+  transition-duration: 0.12s;
+  transition-timing-function: ease-in;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .docked {
+  .docked,
+  .docked.away {
     transition: none;
   }
 }
