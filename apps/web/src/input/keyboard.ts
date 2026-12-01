@@ -33,10 +33,10 @@ export interface KeyboardActions {
   readonly editLabel: () => void;
   /** 1–9 and 0: a hotbar slot, by its index. */
   readonly slot: (index: number) => void;
-  /** R: turns the held block, or in selection mode the area. */
+  /** R: turns the held block, or else the selection or what is in hand. */
   readonly rotate: () => void;
-  /** V: switches between building and selecting. */
-  readonly toggleMode: () => void;
+  /** M: makes the selection a module. */
+  readonly makeModule: () => void;
   /** Ctrl+C, Ctrl+X, Ctrl+V. */
   readonly clipboard: (action: 'copy' | 'cut' | 'paste') => void;
 }
@@ -47,13 +47,16 @@ const CLIPBOARD_KEYS: Readonly<Record<string, 'copy' | 'cut' | 'paste'>> = {
   KeyV: 'paste',
 };
 
+const SHIFT_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
+
 /**
- * Tracks held pan keys and handles hotbar shortcuts (0–9, R), the zoom keys (+, −), the
- * mouse button aliases (Space, Delete), the label key (T), the mode key (V) and the
+ * Tracks held pan keys and Shift, and handles hotbar shortcuts (0–9, R), the zoom keys (+, −),
+ * the mouse button aliases (Space, Delete), the label key (T), Make module (M) and the
  * clipboard keys (Ctrl+C, Ctrl+X, Ctrl+V).
  */
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
+  private readonly shifts = new Set<string>();
 
   constructor(private readonly actions: KeyboardActions) {}
 
@@ -68,6 +71,12 @@ export class KeyboardInput {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     this.pressed.clear();
+    this.shifts.clear();
+  }
+
+  /** Whether Shift is held, which makes the left button select. */
+  get shiftHeld(): boolean {
+    return this.shifts.size > 0;
   }
 
   /** Sum of held pan directions, each component in [-1, 1]. */
@@ -83,6 +92,7 @@ export class KeyboardInput {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (SHIFT_KEYS.has(event.code)) this.shifts.add(event.code);
     const clipboard = CLIPBOARD_KEYS[event.code];
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && clipboard) {
       event.preventDefault();
@@ -124,13 +134,14 @@ export class KeyboardInput {
       if (!event.repeat) this.actions.slot(slotForKey(Number(digit)));
     } else if (event.code === 'KeyR' && !event.repeat) {
       this.actions.rotate();
-    } else if (event.code === 'KeyV' && !event.repeat) {
-      this.actions.toggleMode();
+    } else if (event.code === 'KeyM' && !event.shiftKey && !event.repeat) {
+      this.actions.makeModule();
     }
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     this.pressed.delete(event.code);
+    this.shifts.delete(event.code);
     if (event.code === 'Space') {
       // A focused button would be pressed by Space on its release.
       event.preventDefault();
@@ -139,5 +150,6 @@ export class KeyboardInput {
 
   private readonly onBlur = (): void => {
     this.pressed.clear();
+    this.shifts.clear();
   };
 }

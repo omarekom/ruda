@@ -13,7 +13,7 @@ import {
 import { useI18n } from 'vue-i18n';
 import { sound } from '../audio/sound';
 import { Game, type LabelPlacement } from '../game/game';
-import { createHotbarState, type HotbarSpan } from '../game/hotbar';
+import { actionBarShown, createHotbarState, type HotbarSpan } from '../game/hotbar';
 import type { OpenWorld } from '../game/openWorld';
 import type { Notice } from '../game/notice';
 import { refusalNotice } from '../game/refusals';
@@ -67,8 +67,7 @@ const BUILD_KEYS: readonly KeySection[] = [
   {
     section: 'selecting',
     rows: [
-      ['selectMode', 'V'],
-      ['selectDrag', 'shiftDrag'],
+      ['select', 'shiftDrag'],
       ['paste', 'Ctrl+V'],
     ],
   },
@@ -80,21 +79,21 @@ const SELECT_KEYS: readonly KeySection[] = [
   {
     section: 'selecting',
     rows: [
-      ['select', 'leftDrag'],
+      ['select', 'shiftDrag'],
       ['moveArea', 'leftDrag'],
       ['resizeArea', 'leftDrag'],
-      ['build', 'V'],
-      ['dropArea', 'Esc'],
+      ['dropArea', 'Esc', 'rightClick'],
+      ['build', '1–9', '0'],
     ],
   },
   {
     section: 'areaCommands',
     rows: [
-      ['areaCommand', '1–6'],
       ['copy', 'Ctrl+C'],
       ['cut', 'Ctrl+X'],
       ['paste', 'Ctrl+V'],
       ['rotateArea', 'R'],
+      ['makeModule', 'M'],
       ['deleteArea', 'delete'],
     ],
   },
@@ -106,7 +105,7 @@ const DEBUG_KEYS: KeySection = {
   rows: [
     ['pause', 'P'],
     ['step', '.'],
-    ['panels', 'I', 'C', 'M'],
+    ['panels', 'I', 'C', 'N'],
   ],
 };
 const MENU_KEYS: readonly KeyRow[] = [
@@ -158,7 +157,7 @@ const inputEnabled = computed(
 
 useKeyHelp(() => {
   if (menuOpen.value) return MENU_KEYS;
-  const keys = hotbar.mode === 'select' ? SELECT_KEYS : BUILD_KEYS;
+  const keys = actionBarShown(hotbar) ? SELECT_KEYS : BUILD_KEYS;
   return debugOn.value ? [...keys, DEBUG_KEYS] : keys;
 });
 
@@ -229,7 +228,7 @@ function onRefused(refusal: Refusal): void {
   if (message) showNotice(message.key, { ...message, warning: true });
 }
 
-/** Esc first lets go of what selection mode holds; only then does it open the menu. */
+/** Esc first lets go of what is in hand or selected; only then does it open the menu. */
 function consumeEscape(): boolean {
   return game.value?.escape() ?? false;
 }
@@ -358,6 +357,7 @@ onMounted(() => {
       editLabel: startLabelEdit,
       refused: onRefused,
       notify: (key, values) => showNotice(key, { values }),
+      warn: (key) => showNotice(key, { warning: true }),
     },
     sound,
   );
@@ -409,9 +409,9 @@ onBeforeUnmount(() => {
       :blocked="leaving || modulesOpen"
       :debug-on="debugOn"
       :consume-escape="consumeEscape"
-      @mode="(mode) => game && (game.mode = mode)"
       @slot="(index) => game?.chooseSlot(index)"
       @command="(command) => game?.runAreaCommand(command)"
+      @cancel="game?.escape()"
       @modules="modulesOpen = true"
       @menu="(open) => (menuOpen = open)"
       @debug="toggleDebug"

@@ -80,16 +80,14 @@ const SECTIONS: readonly (readonly [
   [
     'selecting',
     [
-      ['selectMode', 'V'],
-      ['select', 'leftDrag'],
       ['selectDrag', 'shiftDrag'],
       ['moveArea', 'leftDrag'],
       ['resizeArea', 'leftDrag'],
-      ['areaCommand', '1–6'],
       ['copy', 'Ctrl+C'],
       ['cut', 'Ctrl+X'],
       ['paste', 'Ctrl+V'],
       ['rotateArea', 'R'],
+      ['makeModule', 'M'],
       ['deleteArea', 'delete'],
       ['dropArea', 'Esc', 'rightClick'],
       ['modules', 'E'],

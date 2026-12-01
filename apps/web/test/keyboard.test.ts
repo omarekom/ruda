@@ -31,7 +31,7 @@ describe('KeyboardInput', () => {
       editLabel: () => calls.push('label'),
       slot: (index) => calls.push(`slot ${index}`),
       rotate: () => calls.push('rotate'),
-      toggleMode: () => calls.push('mode'),
+      makeModule: () => calls.push('module'),
       clipboard: (action) => calls.push(action),
     };
     input = new KeyboardInput(actions);
@@ -56,12 +56,19 @@ describe('KeyboardInput', () => {
     expect(calls).toEqual([]);
   });
 
-  it('switches modes with V, turns with R and picks slots with digits', () => {
-    press('KeyV');
+  it('makes a module with M, turns with R and picks slots with digits', () => {
+    press('KeyM');
     press('KeyR');
     press('Digit1');
     expect(press('Digit0').defaultPrevented).toBe(true);
-    expect(calls).toEqual(['mode', 'rotate', 'slot 0', 'slot 9']);
+    expect(calls).toEqual(['module', 'rotate', 'slot 0', 'slot 9']);
+  });
+
+  it('knows whether Shift is held', () => {
+    press('ShiftLeft', { shiftKey: true });
+    expect(input.shiftHeld).toBe(true);
+    window.dispatchEvent(Object.assign(new Event('keyup'), { code: 'ShiftLeft' }));
+    expect(input.shiftHeld).toBe(false);
   });
 
   it('stands in for the mouse with Space and Delete', () => {

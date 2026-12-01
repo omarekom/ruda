@@ -26,18 +26,22 @@ export interface PointerActions {
   readonly destroyAt: (sx: number, sy: number) => void;
   /** Writes or edits the label at the screen point. */
   readonly editLabelAt: (sx: number, sy: number) => void;
-  /** Whether the left button works on areas (selection mode) instead of blocks. */
+  /**
+   * Whether the left button works on areas instead of blocks: an area is selected or something
+   * is in hand.
+   */
   readonly selecting: () => boolean;
   /**
-   * The left button went down in selection mode, or with Shift held, at a point of the world
-   * (in cells, with fractions, so the edges of a selection can be grabbed).
+   * The left button went down on areas, or with Shift held (`fresh`, starting a new selection),
+   * at a point of the world (in cells, with fractions, so the edges of a selection can be
+   * grabbed).
    */
-  readonly areaPress: (wx: number, wy: number) => void;
+  readonly areaPress: (wx: number, wy: number, fresh: boolean) => void;
   readonly areaDrag: (wx: number, wy: number) => void;
   readonly areaRelease: () => void;
-  /** The input is detached in the middle of a press in selection mode. */
+  /** The input is detached in the middle of a press on areas. */
   readonly areaInterrupt: () => void;
-  /** The right button in selection mode: drops what is in hand or selected. */
+  /** The right button on areas: drops what is in hand or selected. */
   readonly areaCancel: () => void;
 }
 
@@ -52,15 +56,15 @@ interface Hold {
 /**
  * Mouse controls on the world canvas: the left button places (dragging sets the facing) or
  * interacts with a block (lever, button, delayer), the right button breaks, the middle button
- * pans, the wheel zooms. Holding the left button still writes a label. In selection mode, or
- * with Shift held, the left button selects, moves and places areas instead. The keyboard
- * aliases (Space, Delete) click at the cursor.
+ * pans, the wheel zooms. Holding the left button still writes a label. With Shift held the
+ * left button selects areas instead, and while one is selected or something is in hand it
+ * moves, resizes and places them. The keyboard aliases (Space, Delete) click at the cursor.
  */
 export class PointerInput {
   private cursor: [number, number] | undefined;
   private placing: { readonly x: number; readonly y: number } | undefined;
   private panning = false;
-  /** The left button is down in selection mode. */
+  /** The left button is down on areas. */
   private selecting = false;
   private hold: Hold | undefined;
   /** Detached, e.g. while a menu is open, the view must not scroll from the edges. */
@@ -194,13 +198,16 @@ export class PointerInput {
     this.placing = undefined;
   }
 
-  /** The primary action at the cursor as one click: uses the block there or places the held one. */
-  primaryClick(): void {
+  /**
+   * The primary action at the cursor as one click (with Shift, selecting the cell): uses the
+   * block there or places the held one, or works on areas.
+   */
+  primaryClick(shift: boolean): void {
     if (this.placing || this.selecting) return;
-    if (this.actions.selecting()) {
+    if (shift || this.actions.selecting()) {
       const point = this.aimedPoint();
       if (!point) return;
-      this.actions.areaPress(...point);
+      this.actions.areaPress(...point, shift);
       this.actions.areaRelease();
       return;
     }
@@ -208,25 +215,25 @@ export class PointerInput {
     this.endPrimary();
   }
 
-  /** The secondary action at the cursor: breaks what is there, or in selection mode lets go. */
+  /** The secondary action at the cursor: breaks what is there, or lets go of an area. */
   secondary(): void {
     if (this.actions.selecting()) this.actions.areaCancel();
     else if (this.cursor && this.focusedCell()) this.actions.destroyAt(...this.cursor);
   }
 
   /** Starts working on areas at the cursor; false if the cursor aims at no cell. */
-  private beginArea(): boolean {
+  private beginArea(fresh: boolean): boolean {
     const point = this.aimedPoint();
     if (!point) return false;
     this.selecting = true;
-    this.actions.areaPress(...point);
+    this.actions.areaPress(...point, fresh);
     return true;
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     this.cursor = [event.offsetX, event.offsetY];
     if (event.button === LEFT && (event.shiftKey || this.actions.selecting())) {
-      if (!this.beginArea()) return;
+      if (!this.beginArea(event.shiftKey)) return;
     } else if (event.button === LEFT) {
       this.beginPrimary();
       if (this.placing) this.startHold(event.offsetX, event.offsetY);

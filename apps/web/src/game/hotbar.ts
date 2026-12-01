@@ -38,10 +38,7 @@ export interface HotbarSpan {
   readonly top: number;
 }
 
-/** Building places blocks; selecting works on areas, and the hotbar holds commands instead. */
-export type EditMode = 'build' | 'select';
-
-/** The commands of selection mode, in hotbar order; Delete comes last, away from the others. */
+/** The commands on a selection, in the order of the action bar; Delete comes last, away from the others. */
 export const AREA_COMMANDS = ['copy', 'cut', 'paste', 'rotate', 'module', 'delete'] as const;
 export type AreaCommandName = (typeof AREA_COMMANDS)[number];
 
@@ -49,14 +46,13 @@ export type AreaCommandName = (typeof AREA_COMMANDS)[number];
 export interface HotbarState {
   selected: number;
   facing: Direction;
-  mode: EditMode;
+  /** Whether an area is selected; the action bar then takes the hotbar's place. */
+  selecting: boolean;
   /** Which commands can be used right now; the others are greyed out. */
   available: Record<AreaCommandName, boolean>;
-  /** The latest command run, to pop up its name; `at` tells repeats apart. */
-  ran: { readonly command: AreaCommandName; readonly at: number } | undefined;
   /**
    * What is in hand, waiting for a click to place it: a paste (placed once) or a module (placed
-   * again with every click, in either mode).
+   * again with every click).
    */
   holding: 'paste' | 'module' | undefined;
 }
@@ -65,7 +61,7 @@ export function createHotbarState(): HotbarState {
   return {
     selected: 0,
     facing: Direction.North,
-    mode: 'build',
+    selecting: false,
     available: {
       copy: false,
       cut: false,
@@ -74,7 +70,6 @@ export function createHotbarState(): HotbarState {
       module: false,
       delete: false,
     },
-    ran: undefined,
     holding: undefined,
   };
 }
@@ -113,4 +108,9 @@ export function selectSlot(state: HotbarState, index: number): void {
 
 export function rotateHeld(state: HotbarState): void {
   if (isRotatable(selectedType(state))) state.facing = rotateClockwise(state.facing);
+}
+
+/** While an area is selected or something is in hand, the action bar takes the hotbar's place. */
+export function actionBarShown(state: HotbarState): boolean {
+  return state.selecting || state.holding !== undefined;
 }

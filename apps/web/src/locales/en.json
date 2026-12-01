@@ -121,11 +121,8 @@
         "redo": "Redo",
         "pause": "Pause or resume (debug mode)",
         "step": "One tick while paused (debug mode)",
-        "selectMode": "Selection mode or back to building",
-        "selectDrag": "Select an area while building",
-        "select": "Select an area",
+        "selectDrag": "Select an area",
         "moveArea": "Move the selection",
-        "areaCommand": "Copy, cut, paste, rotate, make module, delete",
         "copy": "Copy",
         "cut": "Cut",
         "paste": "Paste (click to place)",
@@ -135,7 +132,8 @@
         "moduleName": "Module name: the label in its top left cell",
         "dropArea": "Let go of the selection or the paste",
         "resizeArea": "Resize the selection (drag an edge or a corner)",
-        "lastModule": "Take the last module again"
+        "lastModule": "Take the last module again",
+        "makeModule": "Make a module of the selection"
       },
       "keys": {
         "middleDrag": "Middle drag",
@@ -194,7 +192,9 @@
       "cut": "Cut {width} × {height}",
       "nameRequired": "A module needs a name",
       "nameTaken": "There's already a module called {name}",
-      "invalidText": "A description can't hold tabs or other control characters"
+      "invalidText": "A description can't hold tabs or other control characters",
+      "nothingSelected": "Nothing selected: Shift + drag selects an area",
+      "clipboardEmpty": "Nothing copied yet"
     }
   },
   "debug": {
@@ -283,21 +283,21 @@
     "invalid_content": "The world in the file is damaged and cannot be loaded."
   },
   "hotbar": {
-    "label": "Hotbar",
-    "commands": "Selection commands",
-    "toSelect": "Selection mode",
-    "toBuild": "Back to building",
-    "selectMode": "Selection",
-    "command": {
-      "copy": "Copy",
-      "cut": "Cut",
-      "paste": "Paste",
-      "rotate": "Rotate",
-      "module": "Make module",
-      "delete": "Delete"
-    },
-    "holdHint": "Click to place · R turns it · Esc lets go",
-    "holdModuleHint": "Click to place copies · R turns it · Esc lets go"
+    "label": "Hotbar"
+  },
+  "actionBar": {
+    "label": "Actions",
+    "copy": "Copy",
+    "cut": "Cut",
+    "paste": "Paste",
+    "rotate": "Rotate",
+    "module": "Make module",
+    "delete": "Delete",
+    "deselect": "Deselect",
+    "deselectTip": "Click outside the selection or press Esc",
+    "place": "Place",
+    "placeCopies": "Place copies",
+    "letGo": "Let go"
   },
   "blocks": {
     "power_block": "Power block",
@@ -406,18 +406,15 @@
       "resume": "Back to game",
       "pause": "Pause or resume",
       "step": "One tick while paused",
-      "selectMode": "Selection mode",
-      "selectDrag": "Select while building",
       "paste": "Paste",
       "modules": "Modules",
       "select": "Select an area",
       "moveArea": "Move the selection (drag it)",
-      "areaCommand": "Selection commands",
       "copy": "Copy",
       "cut": "Cut",
       "rotateArea": "Turn",
       "deleteArea": "Delete the selection",
-      "build": "Back to building",
+      "build": "Back to building with a block",
       "moduleCards": "Move between modules",
       "holdModule": "Take it in hand",
       "findModule": "Show it and all its copies",
@@ -427,7 +424,8 @@
       "resizeArea": "Resize (drag an edge or a corner)",
       "lastModule": "Last module again",
       "nextControl": "Next button or field",
-      "dropArea": "Let go of the paste or the selection"
+      "dropArea": "Deselect, or let go of the paste",
+      "makeModule": "Make module"
     },
     "sections": {
       "view": "View",
@@ -443,7 +441,7 @@
     "open": "Modules",
     "title": "Modules",
     "empty": "No modules yet.",
-    "how": "To make one, select an area (V, then drag), choose Make module and give it a name. The name is the label in its top left cell.",
+    "how": "To make one, select an area with Shift + drag, press M and give it a name. The name is the label in its top left cell.",
     "uses": "Not used yet | Used once | Used {count}x",
     "noneUsed": "No module taken yet: choose one with E",
     "done": "Done",

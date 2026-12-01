@@ -26,7 +26,7 @@ type Panel = 'info' | 'contents' | 'map';
 const PANELS: readonly { readonly panel: Panel; readonly key: string; readonly code: string }[] = [
   { panel: 'info', key: 'I', code: 'KeyI' },
   { panel: 'contents', key: 'C', code: 'KeyC' },
-  { panel: 'map', key: 'M', code: 'KeyM' },
+  { panel: 'map', key: 'N', code: 'KeyN' },
 ];
 
 const props = defineProps<{

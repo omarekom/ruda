@@ -16,11 +16,9 @@ function toolFor(
   refuse: (refusal: Refusal) => void = () => undefined,
   nameModule: (area: Rect) => void = () => undefined,
 ): AreaTool {
-  const hotbar = createHotbarState();
-  hotbar.mode = 'select';
   return new AreaTool({
     world: simulation.blocks,
-    hotbar,
+    hotbar: createHotbarState(),
     revision: () => simulation.tickCount,
     check: (command) => simulation.check(command),
     refuse,
@@ -29,6 +27,7 @@ function toolFor(
     notify: () => undefined,
     cellSize: () => 32,
     viewCenter: () => [0, 0],
+    shiftHeld: () => false,
   });
 }
 
@@ -61,7 +60,7 @@ describe('AreaTool', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
     const tool = toolFor(simulation);
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, true);
     tool.dragTo(1.5, 0.5);
     tool.release();
     expect(tool.selection).toEqual({ x: 0, y: 0, width: 2, height: 1 });
@@ -72,17 +71,31 @@ describe('AreaTool', () => {
 
   it('moves an empty selection', () => {
     const tool = toolFor(new Simulation());
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, true);
     tool.release();
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, false);
     tool.dragTo(3.5, 2.5);
     tool.release();
     expect(tool.selection).toEqual({ x: 3, y: 2, width: 1, height: 1 });
   });
 
+  it('lets go of the selection on a press outside it, and selects anew with Shift', () => {
+    const tool = toolFor(new Simulation());
+    tool.press(0.5, 0.5, true);
+    tool.dragTo(2.5, 2.5);
+    tool.release();
+    tool.press(1.5, 1.5, true);
+    tool.release();
+    expect(tool.selection).toEqual({ x: 1, y: 1, width: 1, height: 1 });
+    tool.press(5.5, 5.5, false);
+    tool.dragTo(7.5, 7.5);
+    tool.release();
+    expect(tool.selection).toBeUndefined();
+  });
+
   it('keeps a drag following the cursor while the view scrolls under it', () => {
     const tool = toolFor(new Simulation());
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, true);
     // Edge scrolling moves the world under a cursor that stays still: only hover is called.
     tool.hover([4.5, 2.5]);
     tool.release();
@@ -93,9 +106,9 @@ describe('AreaTool', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
     const tool = toolFor(simulation);
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, true);
     tool.release();
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, false);
     tool.dragTo(3.5, 0.5);
     tool.interrupt();
     expect(simulation.blocks.get(0, 0)).toEqual(createBlock('stone'));
@@ -110,7 +123,7 @@ describe('AreaTool', () => {
       simulation.blocks,
     );
     tool.startPaste();
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, false);
     expect(tool.pasting).toBe(false);
     expect(tool.selection).toEqual({ x: 0, y: 0, width: 2, height: 2 });
     tool.startPaste();
@@ -129,9 +142,9 @@ describe('AreaTool', () => {
     });
     const tool = toolFor(simulation);
     tool.startModule(1);
-    tool.press(3.5, 0.5);
+    tool.press(3.5, 0.5, false);
     tool.release();
-    tool.press(5.5, 0.5);
+    tool.press(5.5, 0.5, false);
     tool.release();
     expect(tool.holdingModule).toBe(true);
     expect([...simulation.blocks.instances]).toHaveLength(2);
@@ -153,7 +166,7 @@ describe('AreaTool', () => {
     const before = { width: 7, height: 7, blocks: [], labels: [], instances: [] };
     copyToClipboard(before, simulation.blocks);
     const tool = toolFor(simulation);
-    tool.press(0.5, 0.5);
+    tool.press(0.5, 0.5, true);
     tool.release();
     // The source is used by a copy, so it cannot be cut away.
     tool.run('cut');
@@ -203,7 +216,7 @@ describe('growing a selection to whole copies', () => {
     simulation.execute({ kind: 'paste', x: 150, y: 7, fragment });
     const refused: string[] = [];
     const tool = toolFor(simulation, (refusal) => refused.push(refusal.reason));
-    tool.press(100.5, 5.5);
+    tool.press(100.5, 5.5, true);
     tool.dragTo(160.5, 7.5);
     tool.release();
     expect(tool.selection).toEqual({ x: 0, y: 5, width: 350, height: 3 });

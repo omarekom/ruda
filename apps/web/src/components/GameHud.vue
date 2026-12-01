@@ -2,14 +2,15 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
+  actionBarShown,
   selectedType,
   type AreaCommandName,
-  type EditMode,
   type HotbarSpan,
   type HotbarState,
 } from '../game/hotbar';
 import type { Notice } from '../game/notice';
 import { focusHoveredButton, isArrowKey, moveFocus } from '../input/focusNavigation';
+import ActionBar from './ActionBar.vue';
 import GameControls from './GameControls.vue';
 import GameHotbar from './GameHotbar.vue';
 import PixelIcon from './PixelIcon.vue';
@@ -31,10 +32,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   menu: [open: boolean];
-  mode: [mode: EditMode];
   /** A block slot of the hotbar was clicked. */
   slot: [index: number];
   command: [command: AreaCommandName];
+  /** The action bar's Deselect or Let go was clicked. */
+  cancel: [];
   modules: [];
   debug: [];
   start: [];
@@ -46,7 +48,7 @@ const { t } = useI18n();
 type Overlay = 'menu' | 'controls';
 const overlay = ref<Overlay>();
 const showName = ref(false);
-/** What pops up above the hotbar: the held block, the mode switched to, or the command run. */
+/** The name of the held block, popping up above the hotbar. */
 const nameText = ref('');
 /** The latest notice; its text stays while it fades out. */
 const toast = ref<{ text: string; warning: boolean; at: number }>();
@@ -54,12 +56,13 @@ const toastShown = ref(false);
 let nameTimer: ReturnType<typeof setTimeout> | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 const menu = useTemplateRef<HTMLElement>('menu');
-const hotbarPanel = useTemplateRef<InstanceType<typeof GameHotbar>>('hotbarPanel');
+/** Holds the hotbar and the action bar in its place, and stays put while they slide. */
+const dock = useTemplateRef<HTMLElement>('dock');
 let hotbarObserver: ResizeObserver | undefined;
 
 function reportHotbarSpan(): void {
-  const element = hotbarPanel.value?.$el;
-  if (!(element instanceof HTMLElement)) return;
+  const element = dock.value;
+  if (!element) return;
   const { left, right, top } = element.getBoundingClientRect();
   const origin = element.offsetParent?.getBoundingClientRect();
   emit('hotbarSpan', {
@@ -100,20 +103,10 @@ function popName(text: string): void {
   nameTimer = setTimeout(() => (showName.value = false), NAME_SHOWN_MS);
 }
 
-// The name of the held block pops up briefly whenever the selection changes, and so do the
-// mode switched to and the command run.
+// The name of the held block pops up briefly whenever another one is chosen.
 watch(
   () => props.hotbar.selected,
   () => popName(t(`blocks.${selectedType(props.hotbar)}`)),
-);
-watch(
-  () => props.hotbar.mode,
-  (mode) =>
-    popName(mode === 'select' ? t('hotbar.selectMode') : t(`blocks.${selectedType(props.hotbar)}`)),
-);
-watch(
-  () => props.hotbar.ran,
-  (ran) => ran && popName(t(`hotbar.command.${ran.command}`)),
 );
 
 watch(
@@ -145,7 +138,7 @@ function onKeyDown(event: KeyboardEvent): void {
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown);
   hotbarObserver = new ResizeObserver(reportHotbarSpan);
-  if (hotbarPanel.value?.$el instanceof HTMLElement) hotbarObserver.observe(hotbarPanel.value.$el);
+  if (dock.value) hotbarObserver.observe(dock.value);
   window.addEventListener('resize', reportHotbarSpan);
 });
 onBeforeUnmount(() => {
@@ -196,18 +189,30 @@ function toggleDebug(): void {
     >
       {{ toast?.text }}
     </p>
-    <p v-if="hotbar.holding" class="hold-hint">
-      {{ t(hotbar.holding === 'module' ? 'hotbar.holdModuleHint' : 'hotbar.holdHint') }}
+    <p class="block-name" :class="{ shown: showName && !actionBarShown(hotbar) }">
+      {{ nameText }}
     </p>
-    <p class="block-name" :class="{ shown: showName }">{{ nameText }}</p>
-    <GameHotbar
-      ref="hotbarPanel"
-      class="hotbar"
-      :state="hotbar"
-      @select="(index) => emit('slot', index)"
-      @command="(command) => emit('command', command)"
-      @mode="(mode) => emit('mode', mode)"
-    />
+    <!-- While an area is selected or something is in hand, the hotbar slides down out of view
+         and the action bar, with only what can be done now, slides up in its place. -->
+    <div ref="dock" class="dock">
+      <GameHotbar
+        class="docked"
+        :class="{ away: actionBarShown(hotbar) }"
+        :state="hotbar"
+        :inert="actionBarShown(hotbar)"
+        :aria-hidden="actionBarShown(hotbar)"
+        @select="(index) => emit('slot', index)"
+      />
+      <ActionBar
+        class="docked action-bar"
+        :class="{ away: !actionBarShown(hotbar) }"
+        :state="hotbar"
+        :inert="!actionBarShown(hotbar)"
+        :aria-hidden="!actionBarShown(hotbar)"
+        @command="(command) => emit('command', command)"
+        @cancel="emit('cancel')"
+      />
+    </div>
 
     <div v-if="overlay === 'menu'" class="shade">
       <div
@@ -260,11 +265,33 @@ function toggleDebug(): void {
   gap: 8px;
 }
 
-.hotbar {
+.dock {
   position: absolute;
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
+}
+
+.docked {
+  transition: transform 0.18s ease-in-out;
+}
+
+/* Below the bottom edge of the screen, past the dock's own distance from it. */
+.docked.away {
+  transform: translateY(calc(100% + 24px));
+}
+
+.action-bar {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docked {
+    transition: none;
+  }
 }
 
 .block-name,
@@ -275,21 +302,6 @@ function toggleDebug(): void {
   transform: translateX(-50%);
   opacity: 0;
   transition: opacity 0.4s;
-  pointer-events: none;
-}
-
-.hold-hint {
-  position: absolute;
-  bottom: 128px;
-  left: 50%;
-  margin: 0;
-  padding: 0 10px;
-  background: rgba(20, 20, 24, 0.75);
-  color: #fff;
-  font-size: 24px;
-  text-shadow: 2px 2px #000;
-  white-space: nowrap;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 

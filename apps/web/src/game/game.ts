@@ -24,14 +24,7 @@ import type { PowerState } from '../renderer/lighting';
 import type { Skin } from '../renderer/skins/skin';
 import { CircuitSounds, commandSound, crowdGain, stereoPan, zoomGain } from './gameSounds';
 import { AreaTool } from './areaTool';
-import {
-  AREA_COMMANDS,
-  rotateHeld,
-  selectSlot,
-  type AreaCommandName,
-  type EditMode,
-  type HotbarState,
-} from './hotbar';
+import { rotateHeld, selectSlot, type AreaCommandName, type HotbarState } from './hotbar';
 import { MAX_SPEED, TickLoop } from './tickLoop';
 
 const PAN_SPEED_PX_PER_S = 700;
@@ -51,7 +44,19 @@ export interface GameEvents {
   readonly refused: (refusal: Refusal) => void;
   /** A short confirmation to flash, as an i18n key and its values. */
   readonly notify: (key: string, values: Readonly<Record<string, number>>) => void;
+  /** A short warning to flash, as an i18n key, when a command cannot be used right now. */
+  readonly warn: (key: string) => void;
 }
+
+/** Why a command of the action bar cannot be used right now, as an i18n key. */
+const UNAVAILABLE: Readonly<Record<AreaCommandName, string>> = {
+  copy: 'game.area.nothingSelected',
+  cut: 'game.area.nothingSelected',
+  module: 'game.area.nothingSelected',
+  rotate: 'game.area.nothingSelected',
+  delete: 'game.area.nothingSelected',
+  paste: 'game.area.clipboardEmpty',
+};
 
 /** Where the label editor sits on the screen (CSS px), to cover the label it edits. */
 export interface LabelPlacement {
@@ -106,6 +111,7 @@ export class Game {
       notify: (key, values) => this.events.notify(key, values),
       cellSize: () => this.camera.cellSize,
       viewCenter: () => this.camera.center,
+      shiftHeld: () => this.keyboard.shiftHeld,
     });
     this.pointer = new PointerInput(canvas, this.camera, hotbar, {
       execute: (command) => this.execute(command),
@@ -116,11 +122,7 @@ export class Game {
       destroyAt: (sx, sy) => this.destroyAt(sx, sy),
       editLabelAt: (sx, sy) => this.requestLabelEdit(sx, sy),
       selecting: () => this.areaInput,
-      areaPress: (wx, wy) => {
-        // Shift + drag while building selects; a module in hand is placed without switching.
-        if (!this.areas.pasting) this.mode = 'select';
-        this.areas.press(wx, wy);
-      },
+      areaPress: (wx, wy, fresh) => this.areas.press(wx, wy, fresh),
       areaDrag: (x, y) => this.areas.dragTo(x, y),
       areaRelease: () => this.areas.release(),
       areaInterrupt: () => this.areas.interrupt(),
@@ -131,25 +133,21 @@ export class Game {
         const [width, height] = this.camera.viewSize;
         this.camera.zoomAt(width / 2, height / 2, factor);
       },
-      primary: () => this.pointer.primaryClick(),
+      primary: () => this.pointer.primaryClick(this.keyboard.shiftHeld),
       secondary: () => {
-        if (hotbar.mode === 'select') this.runAreaCommand('delete');
+        if (this.areaInput) this.runAreaCommand('delete');
         else this.pointer.secondary();
       },
       editLabel: () => {
         const cursor = this.pointer.cursorPosition;
         if (cursor) this.requestLabelEdit(...cursor);
       },
-      slot: (index) => {
-        const command = AREA_COMMANDS[index];
-        if (hotbar.mode === 'build') this.chooseSlot(index);
-        else if (command) this.runAreaCommand(command);
-      },
+      slot: (index) => this.chooseSlot(index),
       rotate: () => {
         if (this.areaInput) this.areas.rotate();
         else rotateHeld(hotbar);
       },
-      toggleMode: () => (this.mode = hotbar.mode === 'build' ? 'select' : 'build'),
+      makeModule: () => this.runAreaCommand('module'),
       clipboard: (action) => this.runAreaCommand(action),
     });
     this.loop = new TickLoop(
@@ -240,42 +238,30 @@ export class Game {
     return this.pointer.overlay().hover;
   }
 
-  get mode(): EditMode {
-    return this.hotbar.mode;
-  }
-
-  /** Switching to building lets go of the selection and anything in hand. */
-  set mode(mode: EditMode) {
-    if (mode === this.hotbar.mode) return;
-    this.hotbar.mode = mode;
-    if (mode === 'build') this.areas.reset();
-  }
-
-  /** Runs a command of selection mode, switching to it first (Ctrl+V works while building). */
+  /** Runs a command of the action bar, or says why it cannot be used right now. */
   runAreaCommand(command: AreaCommandName): void {
-    if (!this.hotbar.available[command]) return;
-    this.mode = 'select';
-    this.areas.run(command);
+    if (this.hotbar.available[command]) this.areas.run(command);
+    else this.events.warn(UNAVAILABLE[command]);
   }
 
   /**
-   * Takes the module in hand, in either mode: every click places a copy, until it is let go
-   * of (Esc, the right button, or choosing a block).
+   * Takes the module in hand: every click places a copy, until it is let go of (Esc, the right
+   * button, or choosing a block).
    */
   holdModule(module: number): void {
     this.lastModule = module;
     this.areas.startModule(module);
   }
 
-  /** Chooses a block in the hotbar, letting go of a module in hand. */
+  /** Chooses a block in the hotbar, letting go of the selection and anything in hand. */
   chooseSlot(index: number): void {
-    if (this.areas.holdingModule) this.areas.cancel();
+    this.areas.reset();
     selectSlot(this.hotbar, index);
   }
 
-  /** The left button works on areas: in selection mode, or with something in hand to place. */
+  /** The left button works on areas while one is selected or something is in hand to place. */
   private get areaInput(): boolean {
-    return this.hotbar.mode === 'select' || this.areas.pasting;
+    return this.areas.selection !== undefined || this.areas.pasting;
   }
 
   /** Takes the module last taken in hand again; false if there is none (or it was deleted). */
@@ -287,11 +273,11 @@ export class Game {
   }
 
   /**
-   * Esc: drops what is in hand, or else the selection, staying in selection mode; false if
-   * there was nothing to let go of, so Esc can open the menu.
+   * Esc: drops what is in hand, or else the selection; false if there was nothing to let go
+   * of, so Esc can open the menu.
    */
   escape(): boolean {
-    return this.areaInput && this.areas.cancel();
+    return this.areas.cancel();
   }
 
   /** The selected rectangle, if any. */
@@ -310,11 +296,10 @@ export class Game {
     return source && { module: source.id, source: true };
   }
 
-  /** Selects the module's source in selection mode and brings it into view. */
+  /** Selects the module's source and brings it into view. */
   selectSource(module: number): void {
     const source = this.simulation.blocks.module(module);
     if (!source) return;
-    this.mode = 'select';
     this.areas.select(source);
     this.revealAbove(source);
   }
@@ -404,10 +389,10 @@ export class Game {
     return this.afterHistory(this.history.redo());
   }
 
-  /** In selection mode, what an undone or redone area edit left becomes the selection. */
+  /** What an undone or redone area edit left becomes the selection. */
   private afterHistory(applied: boolean): boolean {
     const patch = this.simulation.lastPatch;
-    if (applied && patch && this.hotbar.mode === 'select') this.areas.select(patch.to);
+    if (applied && patch) this.areas.select(patch.to);
     return this.afterEdit(applied);
   }
 
@@ -558,11 +543,13 @@ export class Game {
     const pointer = this.pointer.overlay();
     const point = this.pointer.aimedPoint();
     this.areas.hover(point);
-    this.setCursor(this.areaInput ? this.areas.cursorAt(point) : 'crosshair');
+    const areaCursor = this.areas.cursorAt(point);
+    this.setCursor(areaCursor ?? 'crosshair');
     const overlay = {
       ...pointer,
-      // In selection mode the mouse cursor tells what a press does; a cell frame would only clutter.
-      hover: this.areaInput ? undefined : pointer.hover,
+      // Working on areas, the mouse cursor tells what a press does, and a press builds nothing,
+      // so the cell frame of building is not shown.
+      hover: areaCursor === undefined ? pointer.hover : undefined,
       editingLabel: this.editingLabel,
       area: this.areas.overlay(dtMs),
       blinking: this.blinkingModule(),

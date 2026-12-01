@@ -40,6 +40,8 @@ export interface AreaHost {
   cellSize(): number;
   /** The middle of the view, in cells, where a paste starts while the cursor is off the world. */
   viewCenter(): readonly [number, number];
+  /** Whether Shift is held, so a press would start a new selection. */
+  shiftHeld(): boolean;
 }
 
 /** How close (CSS px) the cursor must be to an edge of the selection to grab it. */
@@ -75,9 +77,9 @@ interface Paste {
 }
 
 /**
- * Selection mode: selecting rectangles, resizing them by their edges and corners, moving them
- * by dragging, and the commands on them (copy, cut, paste, rotate, make module, delete). Every
- * change goes to the world as a command.
+ * Working on areas: selecting rectangles (Shift + drag), resizing them by their edges and
+ * corners, moving them by dragging, placing what is in hand, and the commands on them (copy,
+ * cut, paste, rotate, make module, delete). Every change goes to the world as a command.
  */
 export class AreaTool {
   private selected: Rect | undefined;
@@ -122,8 +124,12 @@ export class AreaTool {
     else this.point = point;
   }
 
-  /** The left button went down at a point of the world. */
-  press(wx: number, wy: number): void {
+  /**
+   * The left button went down at a point of the world, with Shift held (`fresh`) or not. Shift
+   * starts a new selection anywhere; without it, the selection is resized or moved, and a press
+   * outside it only lets go of it.
+   */
+  press(wx: number, wy: number, fresh: boolean): void {
     this.point = [wx, wy];
     const [x, y] = cellOf(this.point);
     if (this.paste) {
@@ -132,14 +138,16 @@ export class AreaTool {
     }
     const selection = this.selected;
     const edges = this.edgesAt(wx, wy);
-    if (selection && edges) {
+    if (fresh) {
+      this.drag = { kind: 'select', anchor: [x, y] };
+      this.setSelection({ x, y, width: 1, height: 1 });
+    } else if (selection && edges) {
       this.drag = { kind: 'resize', from: selection, edges };
     } else if (selection && rectContains(selection, x, y)) {
       const fragment = copyArea(this.host.world, selection);
       this.drag = { kind: 'move', from: selection, fragment, grab: [x, y] };
     } else {
-      this.drag = { kind: 'select', anchor: [x, y] };
-      this.setSelection({ x, y, width: 1, height: 1 });
+      this.setSelection(undefined);
     }
   }
 
@@ -173,14 +181,21 @@ export class AreaTool {
     }
   }
 
-  /** The mouse cursor that tells what pressing the button would do at the point. */
-  cursorAt(point: readonly [number, number] | undefined): string {
+  /**
+   * The mouse cursor that tells what pressing the button would do at the point; undefined when
+   * a press would build, as nothing is selected or in hand and Shift is not held.
+   */
+  cursorAt(point: readonly [number, number] | undefined): string | undefined {
     const drag = this.drag;
     if (drag?.kind === 'move') return 'grabbing';
     if (this.paste) return PLACE_CURSOR;
+    if (drag?.kind === 'select' || this.host.shiftHeld()) return SELECT_CURSOR;
     const edges = drag?.kind === 'resize' ? drag.edges : point && this.edgesAt(...point);
     if (edges) return resizeCursor(edges);
-    return this.overSelection(point) ? 'grab' : SELECT_CURSOR;
+    if (this.overSelection(point)) return 'grab';
+    // Outside the selection a click only lets go of it, so the cursor is a plain arrow, not
+    // the crosshair that builds.
+    return this.selected ? 'default' : undefined;
   }
 
   /** Whether the point is inside the selection, where a press grabs it to move it. */
@@ -188,9 +203,8 @@ export class AreaTool {
     return !!point && !!this.selected && rectContains(this.selected, ...cellOf(point));
   }
 
-  /** Runs a hotbar command. */
+  /** Runs a command of the action bar. */
   run(name: AreaCommandName): void {
-    this.host.hotbar.ran = { command: name, at: Date.now() };
     switch (name) {
       case 'copy':
         if (this.copy()) this.notifySize('game.area.copied');
@@ -296,12 +310,9 @@ export class AreaTool {
     else this.release();
   }
 
-  /**
-   * Leaving selection mode: forgets the selection, a drag and a paste in hand. A module in hand
-   * stays, since it is placed in either mode.
-   */
+  /** Choosing a block: lets go of the selection, a drag and anything in hand. */
   reset(): void {
-    if (!this.holdingModule) this.paste = undefined;
+    this.paste = undefined;
     this.drag = undefined;
     this.setSelection(undefined);
   }
@@ -335,9 +346,10 @@ export class AreaTool {
     return { left: nearLeft, right: nearRight, top: nearTop, bottom: nearBottom };
   }
 
-  /** Brings the hotbar's greyed-out commands up to date. */
+  /** Brings the action bar and its greyed-out commands up to date. */
   refresh(): void {
     const has = this.selected !== undefined;
+    this.host.hotbar.selecting = has;
     const { available } = this.host.hotbar;
     available.copy = has;
     available.cut = has;
@@ -367,9 +379,9 @@ export class AreaTool {
     const shown = live ? this.shownSelection.jump(live) : this.shownSelection.update(rect, dtMs);
     const handle = this.activeHandle();
     this.handleGlow = handle ? Math.min(1, this.handleGlow + dtMs / HANDLE_GROW_MS) : 0;
-    const hover = this.shownHover.update(this.hoverTarget(handle), dtMs);
+    const hover = this.shownHover.update(this.hoverTarget(), dtMs);
     if (!rect && !ghost && !hover) return undefined;
-    const hot = !handle && this.drag === undefined && this.overSelection(this.point);
+    const hot = !handle && !this.drag && !this.host.shiftHeld() && this.overSelection(this.point);
     return {
       selection: rect && shown && { rect, shown, handle, glow: easeOut(this.handleGlow), hot },
       ghost: ghost && shownGhost && { ...ghost, shownX: shownGhost.x, shownY: shownGhost.y },
@@ -397,12 +409,12 @@ export class AreaTool {
   }
 
   /**
-   * What a click at the cursor would select, outlined while the cursor rests there: the cell,
-   * or a whole copy of a module. Nothing while dragging, holding a paste, or over the selection.
+   * What Shift + click at the cursor would select, outlined while Shift is held: the cell, or a
+   * whole copy of a module. Nothing while dragging or holding a paste.
    */
-  private hoverTarget(handle: Edges | undefined): Rect | undefined {
-    const idle = this.host.hotbar.mode === 'select' && !this.drag && !this.paste && !handle;
-    if (!this.point || !idle || this.overSelection(this.point)) return undefined;
+  private hoverTarget(): Rect | undefined {
+    const idle = this.host.shiftHeld() && !this.drag && !this.paste;
+    if (!this.point || !idle) return undefined;
     const [x, y] = cellOf(this.point);
     return this.wholeInstances({ x, y, width: 1, height: 1 });
   }
@@ -410,7 +422,7 @@ export class AreaTool {
   /** The handle being dragged, or else the one under the cursor, to light it up. */
   private activeHandle(): Edges | undefined {
     if (this.drag?.kind === 'resize') return this.drag.edges;
-    if (this.drag || this.paste || !this.point) return undefined;
+    if (this.drag || this.paste || !this.point || this.host.shiftHeld()) return undefined;
     return this.edgesAt(...this.point);
   }
 
