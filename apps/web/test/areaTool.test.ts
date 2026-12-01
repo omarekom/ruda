@@ -203,6 +203,23 @@ describe('a module in hand', () => {
 });
 
 describe('growing a selection to whole copies', () => {
+  it('selects a whole copy at once when the press is on it, not first the cell', () => {
+    const simulation = new Simulation();
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 3, height: 2 },
+      name: 'M5',
+    });
+    const fragment = moduleFragment(simulation.blocks, 1);
+    if (!fragment) throw new Error('No module');
+    simulation.execute({ kind: 'paste', x: 10, y: 10, fragment });
+    const tool = toolFor(simulation);
+    tool.press(11.5, 11.5, true);
+    const copy = { x: 10, y: 10, width: 3, height: 2 };
+    expect(tool.selection).toEqual(copy);
+    expect(tool.overlay(16)?.selection?.shown).toEqual(copy);
+  });
+
   it('says so when the copies make it too large', () => {
     const simulation = new Simulation();
     simulation.execute({

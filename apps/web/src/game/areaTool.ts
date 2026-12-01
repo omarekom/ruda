@@ -140,7 +140,7 @@ export class AreaTool {
     const edges = this.edgesAt(wx, wy);
     if (fresh) {
       this.drag = { kind: 'select', anchor: [x, y] };
-      this.setSelection({ x, y, width: 1, height: 1 });
+      this.setSelection(this.wholeInstances({ x, y, width: 1, height: 1 }));
     } else if (selection && edges) {
       this.drag = { kind: 'resize', from: selection, edges };
     } else if (selection && rectContains(selection, x, y)) {
@@ -155,8 +155,9 @@ export class AreaTool {
   dragTo(wx: number, wy: number): void {
     this.point = [wx, wy];
     const { drag } = this;
-    if (drag?.kind === 'select') this.setSelection(spanning(drag.anchor, cellOf(this.point)));
-    else if (drag?.kind === 'resize') this.setSelection(resized(drag.from, drag.edges, wx, wy));
+    if (drag?.kind === 'select') {
+      this.setSelection(this.wholeInstances(spanning(drag.anchor, cellOf(this.point))));
+    } else if (drag?.kind === 'resize') this.setSelection(resized(drag.from, drag.edges, wx, wy));
   }
 
   /** The left button came up. */
@@ -374,9 +375,14 @@ export class AreaTool {
     );
     const rect = this.drag?.kind === 'move' ? undefined : this.selected;
     // While an edge or a new selection is dragged, it follows the cursor exactly; let go, it
-    // glides onto the cells it snapped to.
+    // glides onto the cells it snapped to. Where it takes in a module copy, it glides out to
+    // the whole copy at once, also when the press is on a copy, instead of growing to it later.
     const live = this.liveRect();
-    const shown = live ? this.shownSelection.jump(live) : this.shownSelection.update(rect, dtMs);
+    const shown = !live
+      ? this.shownSelection.update(rect, dtMs)
+      : live.exact
+        ? this.shownSelection.jump(live.rect)
+        : this.shownSelection.update(live.rect, dtMs);
     const handle = this.activeHandle();
     this.handleGlow = handle ? Math.min(1, this.handleGlow + dtMs / HANDLE_GROW_MS) : 0;
     const hover = this.shownHover.update(this.hoverTarget(), dtMs);
@@ -390,22 +396,26 @@ export class AreaTool {
   }
 
   /** The selection as the cursor drags it, between whole cells; undefined unless dragging. */
-  private liveRect(): Rect | undefined {
+  private liveRect(): { readonly rect: Rect; readonly exact: boolean } | undefined {
     const { drag, point } = this;
     if (!point) return undefined;
     const [wx, wy] = point;
-    if (drag?.kind === 'resize') return resized(drag.from, drag.edges, wx, wy, false);
+    if (drag?.kind === 'resize') {
+      return { rect: resized(drag.from, drag.edges, wx, wy, false), exact: true };
+    }
     if (drag?.kind !== 'select') return undefined;
     // From the cell it started in to the cursor, at least that whole cell.
     const [ax, ay] = drag.anchor;
     const left = Math.min(ax, wx);
     const top = Math.min(ay, wy);
-    return {
+    const span = {
       x: left,
       y: top,
       width: Math.max(ax + 1, wx) - left,
       height: Math.max(ay + 1, wy) - top,
     };
+    const rect = this.wholeInstances(span);
+    return { rect, exact: rect === span };
   }
 
   /**
