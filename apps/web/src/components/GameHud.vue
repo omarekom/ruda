@@ -266,6 +266,10 @@ function toggleDebug(): void {
 }
 
 .dock {
+  /* More than the hotbar's height and its distance from the screen's edge. */
+  --strip-shift: 88px;
+  --strip-motion: 0.38s cubic-bezier(0.45, 0, 0.15, 1);
+
   position: absolute;
   bottom: 14px;
   left: 50%;
@@ -273,25 +277,17 @@ function toggleDebug(): void {
 }
 
 /*
- * The two bars trade places in one motion: the one leaving speeds up as it goes (the hotbar
- * down out of view, the action bar up a little), fading out, while the one coming settles in
- * slowing down, fading in. They overlap in time, so there is no empty moment between them.
+ * The two bars ride one strip, the action bar stacked a little above the hotbar, and the strip
+ * slides: down to bring the action bar in (the hotbar leaves below the screen), up to bring
+ * the hotbar back. Both move the same distance at the same pace, so they never cross or cover
+ * each other. Above its place the action bar would hang over the world, so it fades there.
  */
 .docked {
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--strip-motion);
 }
 
 .docked.away {
-  opacity: 0;
-  transition-duration: 0.2s;
-  transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
-}
-
-/* Below the bottom edge of the screen, past the dock's own distance from it. */
-.docked.away:not(.action-bar) {
-  transform: translateY(calc(100% + 24px));
+  transform: translateY(var(--strip-shift));
 }
 
 .action-bar {
@@ -299,10 +295,18 @@ function toggleDebug(): void {
   bottom: 0;
   left: 50%;
   translate: -50% 0;
+  transition:
+    transform var(--strip-motion),
+    opacity 0.22s ease-out;
 }
 
+/* Coming in, it is seen at once; leaving, it fades over the second half of the slide. */
 .action-bar.away {
-  transform: translateY(-12px);
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--strip-shift)));
+  transition:
+    transform var(--strip-motion),
+    opacity 0.2s ease-in 0.12s;
 }
 
 @media (prefers-reduced-motion: reduce) {
