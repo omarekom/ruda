@@ -203,6 +203,14 @@ Packages of work, in no particular order.
 - Modules travelling with copied areas and creations between worlds. No separate library of modules: worlds stay self-contained, and copy and paste carries modules from one to another.
 - Faster simulation of modules used many times.
 
+### Fill
+
+Building many blocks at once, for quick wiring (a one cell wide strip of wire) and walls or rows of lamps, as the counterpart of deleting a selection.
+
+- **Fill** (`F`, or its slot on the action bar) asks which block, every time, so nothing has to be remembered: the action bar slides away and the hotbar comes back in its place with "Fill with…" above it. A digit key or a click on a slot fills at once (`F`, `4` lays a strip of wire); hovering a slot shows ghost blocks in the cells it would fill; `R` turns the block first (a strip of delayers becomes a delay line); Esc or `F` again goes back to the action bar without filling.
+- Only empty cells are filled, as nothing is ever replaced, and copies of modules are skipped, as they are locked; a module's source is filled like any area. The whole fill is one edit, undone at once, and the selection stays, so filling again or undoing and choosing another block is quick.
+- Not planned: digit keys filling straight away while something is selected (they mean going back to building), and dragging to lay blocks along the way (dragging aims a rotatable block).
+
 ### Library
 
 Built, but **currently switched off in the app** (`LIBRARY_ENABLED` in `App.vue`; the UI and backend are complete, nothing links to it). A shared library of creations in its own tab next to **Your worlds**. It is a separate module: it exchanges only `.ruda` text with the game. Still to design: where the library and sharing a creation appear in the game. Both stay; for now the library is reachable only by its link and the built-in creations only through it.
