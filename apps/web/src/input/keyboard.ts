@@ -139,6 +139,8 @@ export class KeyboardInput {
     } else if (event.code === 'KeyR' && !event.repeat) {
       this.actions.rotate();
     } else if (event.code === 'KeyM' && !event.shiftKey && !event.repeat) {
+      // Make module opens the name editor at once, and the M must not be typed into it.
+      event.preventDefault();
       this.actions.makeModule();
     } else if (event.code === 'KeyQ' && !event.shiftKey && !event.repeat) {
       this.actions.toggleSelect();

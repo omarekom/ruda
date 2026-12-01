@@ -59,7 +59,8 @@ describe('KeyboardInput', () => {
   });
 
   it('makes a module with M, turns with R and picks slots with digits', () => {
-    press('KeyM');
+    // M opens the name editor, so it must not be typed into it.
+    expect(press('KeyM').defaultPrevented).toBe(true);
     press('KeyR');
     press('Digit1');
     expect(press('Digit0').defaultPrevented).toBe(true);
