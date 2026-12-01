@@ -1,4 +1,11 @@
-import { createBlock, moduleFragment, Simulation, type Fragment, type Refusal } from '@ruda/core';
+import {
+  createBlock,
+  moduleFragment,
+  Simulation,
+  type Fragment,
+  type Rect,
+  type Refusal,
+} from '@ruda/core';
 import { describe, expect, it } from 'vitest';
 import { AreaTool } from '../src/game/areaTool';
 import { clipboardFor, copyToClipboard } from '../src/game/clipboard';
@@ -7,6 +14,7 @@ import { createHotbarState } from '../src/game/hotbar';
 function toolFor(
   simulation: Simulation,
   refuse: (refusal: Refusal) => void = () => undefined,
+  nameModule: (area: Rect) => void = () => undefined,
 ): AreaTool {
   const hotbar = createHotbarState();
   hotbar.mode = 'select';
@@ -17,7 +25,7 @@ function toolFor(
     check: (command) => simulation.check(command),
     refuse,
     execute: (command) => simulation.execute(command),
-    editLabel: () => undefined,
+    nameModule,
     notify: () => undefined,
     cellSize: () => 32,
     viewCenter: () => [0, 0],
@@ -25,6 +33,30 @@ function toolFor(
 }
 
 describe('AreaTool', () => {
+  it('asks for the name of a new module, unless something else stands in the way', () => {
+    const simulation = new Simulation();
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 2, height: 2 },
+      name: 'A',
+    });
+    const refusals: Refusal[] = [];
+    const named: Rect[] = [];
+    const tool = toolFor(
+      simulation,
+      (refusal) => refusals.push(refusal),
+      (area) => named.push(area),
+    );
+    tool.select({ x: 1, y: 1, width: 3, height: 1 });
+    tool.run('module');
+    expect(refusals).toEqual([{ reason: 'overlap' }]);
+    // A corner label another module has as its name can still be typed over.
+    simulation.execute({ kind: 'label', x: 5, y: 5, text: 'A' });
+    tool.select({ x: 5, y: 5, width: 2, height: 1 });
+    tool.run('module');
+    expect(named).toEqual([{ x: 5, y: 5, width: 2, height: 1 }]);
+  });
+
   it('turns a selection with an odd difference of sides in place, without wandering off', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
@@ -90,7 +122,11 @@ describe('AreaTool', () => {
   it('keeps a module in hand for placing copy after copy', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
-    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 1, height: 1 },
+      name: 'M1',
+    });
     const tool = toolFor(simulation);
     tool.startModule(1);
     tool.press(3.5, 0.5);
@@ -107,7 +143,11 @@ describe('AreaTool', () => {
   it('leaves the clipboard alone when cutting is refused', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
-    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 1, height: 1 },
+      name: 'M2',
+    });
     const fragment = moduleFragmentOf(simulation);
     simulation.execute({ kind: 'paste', x: 3, y: 0, fragment });
     const before = { width: 7, height: 7, blocks: [], labels: [], instances: [] };
@@ -132,7 +172,11 @@ describe('a module in hand', () => {
   it('follows its source and is let go of once the module is gone', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
-    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 } });
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 2, height: 1 },
+      name: 'M3',
+    });
     const tool = toolFor(simulation);
     tool.startModule(1);
     simulation.execute({ kind: 'place', x: 1, y: 0, block: createBlock('lamp') });
@@ -148,7 +192,11 @@ describe('a module in hand', () => {
 describe('growing a selection to whole copies', () => {
   it('says so when the copies make it too large', () => {
     const simulation = new Simulation();
-    simulation.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 200, height: 1 } });
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 200, height: 1 },
+      name: 'M4',
+    });
     const fragment = moduleFragment(simulation.blocks, 1);
     if (!fragment) throw new Error('No module');
     simulation.execute({ kind: 'paste', x: 0, y: 5, fragment });

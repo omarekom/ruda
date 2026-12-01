@@ -80,6 +80,8 @@ export class Game {
   private revision = 0;
   private blink: { readonly module: number; readonly until: number } | undefined;
   private cursor = '';
+  /** The area Make module is waiting to make, while its name is typed. */
+  private naming: Rect | undefined;
   /** The module last taken in hand, which Shift+E takes again. */
   private lastModule: number | undefined;
 
@@ -100,7 +102,7 @@ export class Game {
       check: (command) => simulation.check(command),
       refuse: (refusal) => this.events.refused(refusal),
       execute: (command) => this.execute(command),
-      editLabel: (x, y, text) => this.events.editLabel(x, y, text),
+      nameModule: (area) => this.nameModule(area),
       notify: (key, values) => this.events.notify(key, values),
       cellSize: () => this.camera.cellSize,
       viewCenter: () => this.camera.center,
@@ -317,9 +319,9 @@ export class Game {
     this.revealAbove(source);
   }
 
-  /** Ends the module, keeping the blocks of its source; refused while it is used. */
-  removeModule(module: number): boolean {
-    return this.execute({ kind: 'removeModule', module });
+  /** Dissolves the module, keeping the blocks of its source; refused while it is used. */
+  dissolveModule(module: number): boolean {
+    return this.execute({ kind: 'dissolveModule', module });
   }
 
   /** Shows the module's source and every copy of it at once, and makes them flash. */
@@ -412,6 +414,30 @@ export class Game {
   /** Sets, changes or (with an empty text) removes the label starting in a cell. */
   setLabel(x: number, y: number, text: string): boolean {
     return this.execute({ kind: 'label', x, y, text });
+  }
+
+  /**
+   * Make module asks for the name first; the module is made only once it is given, with the
+   * name in the area's top left cell, as one edit.
+   */
+  private nameModule(area: Rect): void {
+    this.naming = this.labelsShown ? area : undefined;
+    this.events.editLabel(area.x, area.y, this.simulation.blocks.label(area.x, area.y) ?? '');
+  }
+
+  /**
+   * The label editor closed with the text (undefined if it was cancelled). The name of a new
+   * module makes it; any other text becomes the label in the cell.
+   */
+  finishLabelEdit(x: number, y: number, text: string | undefined): void {
+    const area = this.naming;
+    this.naming = undefined;
+    if (area && area.x === x && area.y === y) {
+      if (text && this.execute({ kind: 'makeModule', area, name: text }))
+        this.areas.select(undefined);
+    } else if (text !== undefined) {
+      this.setLabel(x, y, text);
+    }
   }
 
   /** Hides the label in the cell while its editor is shown; undefined shows it again. */
@@ -555,7 +581,7 @@ function commandCenter(command: Command): [number, number] {
       return [command.toX + command.area.width / 2, command.toY + command.area.height / 2];
     case 'patch':
     case 'describeModule':
-    case 'removeModule':
+    case 'dissolveModule':
       // Silent (see commandSound), so where they happen does not matter.
       return [0, 0];
     default:

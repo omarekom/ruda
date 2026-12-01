@@ -221,7 +221,7 @@ function undoOrRedo(action: 'undo' | 'redo'): void {
 }
 
 function nameOf(module: number): string {
-  return moduleName(simulation.blocks, module) ?? t('modules.unnamed', { id: module });
+  return moduleName(simulation.blocks, module) ?? '';
 }
 
 function onRefused(refusal: Refusal): void {
@@ -255,7 +255,7 @@ function finishLabelEdit(text: string | undefined): void {
   const target = editingLabel.value;
   editingLabel.value = undefined;
   game.value?.setEditingLabel(undefined);
-  if (target && text !== undefined) game.value?.setLabel(target.x, target.y, text);
+  if (target) game.value?.finishLabelEdit(target.x, target.y, text);
 }
 
 function onEdit(): void {

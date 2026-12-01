@@ -10,6 +10,7 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Game } from '../game/game';
+import { refusalNotice } from '../game/refusals';
 import { isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
 import { drawWorldPreview } from '../renderer/preview';
@@ -20,7 +21,7 @@ const KEYS: readonly KeyRow[] = [
   ['holdModule', 'Enter'],
   ['findModule', 'F'],
   ['selectSource', 'S'],
-  ['removeModule', 'delete'],
+  ['dissolveModule', 'delete'],
   ['nextControl', 'Tab'],
   ['close', 'E', 'Esc'],
   ['help', '?'],
@@ -41,17 +42,18 @@ const revision = ref(0);
 const modules = computed(() => {
   void revision.value;
   const { blocks } = props.game;
-  return [...blocks.modules]
-    // Ids only grow, so the newest module comes first.
-    .sort((a, b) => b.id - a.id)
-    .map((source) => ({
-      id: source.id,
-      label: moduleName(blocks, source.id) ?? '',
-      name: moduleName(blocks, source.id) ?? t('modules.unnamed', { id: source.id }),
-      size: `${source.width} × ${source.height}`,
-      uses: instanceCount(blocks, source.id),
-      description: blocks.description(source.id) ?? '',
-    }));
+  return (
+    [...blocks.modules]
+      // Ids only grow, so the newest module comes first.
+      .sort((a, b) => b.id - a.id)
+      .map((source) => ({
+        id: source.id,
+        name: moduleName(blocks, source.id) ?? '',
+        size: `${source.width} × ${source.height}`,
+        uses: instanceCount(blocks, source.id),
+        description: blocks.description(source.id) ?? '',
+      }))
+  );
 });
 
 const selectedId = ref(modules.value[0]?.id);
@@ -80,11 +82,11 @@ function saveDraft(): void {
 
 /** The name being typed in place of the title, while it is edited. */
 const nameDraft = ref<string>();
-/** Why the name being typed cannot be kept (another module has it), shown under the field. */
+/** Why the name being typed cannot be kept (it is empty or another module has it). */
 const nameError = ref<string>();
 
 async function editName(): Promise<void> {
-  nameDraft.value = selected.value?.label ?? '';
+  nameDraft.value = selected.value?.name ?? '';
   nameError.value = undefined;
   await nextTick();
   nameField.value?.select();
@@ -92,19 +94,21 @@ async function editName(): Promise<void> {
 
 /**
  * The name is the label in the template's top left cell, so renaming edits that label. A name
- * another module has is kept in the field with the reason under it while the player goes on
- * in the panel (`keepRefused`); otherwise it is given up, and the game says why.
+ * that cannot be kept (empty, or another module's) stays in the field with the reason under
+ * it while the player goes on in the panel (`keepRefused`); otherwise it is given up, and the
+ * game says why.
  */
 function saveName(keepRefused = false): boolean {
   const module = selected.value;
   const text = nameDraft.value?.replace(/\p{Cc}/gu, '').trim();
-  if (!module || text === undefined || text === module.label) {
+  if (!module || text === undefined || text === module.name) {
     nameDraft.value = undefined;
     return true;
   }
   const refusal = props.game.renameRefusal(module.id, text);
-  if (keepRefused && refusal?.reason === 'name_taken') {
-    nameError.value = t('game.area.nameTaken', { name: nameOfModule(refusal.module) });
+  const message = refusal && refusalNotice(refusal, nameOfModule);
+  if (keepRefused && message) {
+    nameError.value = t(message.key, message.values ?? {});
     return false;
   }
   nameDraft.value = undefined;
@@ -161,12 +165,12 @@ function selectSource(module: number): void {
   emit('close');
 }
 
-/** Ends the chosen module, keeping its blocks; the next one is chosen instead. */
-function removeModule(module: number): void {
+/** Dissolves the chosen module, keeping its blocks; the next one is chosen instead. */
+function dissolveModule(module: number): void {
   saveName();
   saveDraft();
   const index = modules.value.findIndex(({ id }) => id === module);
-  if (!props.game.removeModule(module)) return;
+  if (!props.game.dissolveModule(module)) return;
   revision.value++;
   const next = modules.value[Math.min(index, modules.value.length - 1)];
   selectedId.value = next?.id;
@@ -238,7 +242,7 @@ function onKeyDown(event: KeyboardEvent): void {
     selectSource(selectedId.value);
   } else if (event.key === 'Delete' && selected.value && selected.value.uses === 0) {
     event.preventDefault();
-    removeModule(selected.value.id);
+    dissolveModule(selected.value.id);
   } else if (event.key === 'Enter' && document.activeElement?.classList.contains('card')) {
     event.preventDefault();
     if (selectedId.value !== undefined) hold(selectedId.value);
@@ -298,7 +302,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
             v-model="nameDraft"
             class="title name-field"
             :maxlength="MAX_LABEL_LENGTH"
-            :placeholder="t('modules.unnamed', { id: selected.id })"
             :aria-label="t('modules.rename')"
             @input="nameError = undefined"
             @blur="saveName(true)"
@@ -347,17 +350,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
             class="tip-above"
             :data-tip="
               selected.uses > 0
-                ? t('modules.removeUsed', { count: selected.uses })
-                : t('modules.removeTip')
+                ? t('modules.dissolveUsed', { count: selected.uses })
+                : t('modules.dissolveTip')
             "
           >
             <button
               type="button"
               class="blocky-button"
               :disabled="selected.uses > 0"
-              @click="removeModule(selected.id)"
+              @click="dissolveModule(selected.id)"
             >
-              {{ t('modules.remove') }}
+              {{ t('modules.dissolve') }}
             </button>
           </span>
         </template>

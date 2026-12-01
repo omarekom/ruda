@@ -32,7 +32,8 @@ export interface AreaHost {
   refuse(refusal: Refusal): void;
   /** Runs a player command, reporting why it was refused; false if it changed nothing. */
   execute(command: Command): boolean;
-  editLabel(x: number, y: number, text: string): void;
+  /** Asks for the name of a new module in the area's top left cell, then makes it. */
+  nameModule(area: Rect): void;
   /** Flashes a short confirmation, e.g. after copying. */
   notify(key: string, values: Readonly<Record<string, number>>): void;
   /** How large a cell is on screen (CSS px), for grabbing edges at the same size at every zoom. */
@@ -507,15 +508,17 @@ export class AreaTool {
     if (size) this.host.notify(key, { width: size.width, height: size.height });
   }
 
-  /** Makes the selection a module; one without a name label gets one typed in its corner. */
+  /**
+   * Makes the selection a module, once it is named. Anything else in the way is said at once,
+   * before the name is typed; the name itself is checked when it is given.
+   */
   private makeModule(): void {
     const area = this.selected;
-    if (!area || !this.host.execute({ kind: 'makeModule', area })) return;
-    this.setSelection(undefined);
-    // A copy in the corner holds the name cell, whose label follows that copy's module.
-    const nameable = !this.host.check({ kind: 'label', x: area.x, y: area.y, text: '' });
-    if (nameable && this.host.world.label(area.x, area.y) === undefined)
-      this.host.editLabel(area.x, area.y, '');
+    if (!area) return;
+    const name = this.host.world.label(area.x, area.y) ?? '?';
+    const refusal = this.host.check({ kind: 'makeModule', area, name });
+    if (refusal && refusal.reason !== 'name_taken') this.host.refuse(refusal);
+    else this.host.nameModule(area);
   }
 
   private setSelection(rect: Rect | undefined): void {

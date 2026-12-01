@@ -74,7 +74,7 @@ function refreshInfo(): void {
   selection.value = game.selection;
   const owner = cell.value && game.moduleAt(...cell.value);
   moduleText.value = owner
-    ? `${moduleName(game.blocks, owner.module) ?? t('modules.unnamed', { id: owner.module })} · #${owner.module} · ${t(owner.source ? 'debug.moduleSource' : 'debug.moduleCopy')}`
+    ? `${moduleName(game.blocks, owner.module) ?? ''} · #${owner.module} · ${t(owner.source ? 'debug.moduleSource' : 'debug.moduleCopy')}`
     : '–';
   const [x, y] = game.camera.center;
   camera.value = { x, y, zoom: Math.round((game.camera.cellSize / DEFAULT_CELL_SIZE) * 100) };

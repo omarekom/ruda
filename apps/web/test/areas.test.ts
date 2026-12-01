@@ -6,11 +6,11 @@ import { moduleBoxes } from '../src/renderer/areas';
 function nestedWorld(): Simulation {
   const sim = new Simulation();
   sim.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
-  sim.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 } });
+  sim.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 }, name: 'M1' });
   const inner = moduleFragment(sim.blocks, 1);
   if (!inner) throw new Error('No module');
   sim.execute({ kind: 'paste', x: 11, y: 0, fragment: rotateFragment(inner, 1) });
-  sim.execute({ kind: 'makeModule', area: { x: 10, y: 0, width: 3, height: 3 } });
+  sim.execute({ kind: 'makeModule', area: { x: 10, y: 0, width: 3, height: 3 }, name: 'M2' });
   const outer = moduleFragment(sim.blocks, 2);
   if (!outer) throw new Error('No module');
   sim.execute({ kind: 'paste', x: 20, y: 0, fragment: outer });

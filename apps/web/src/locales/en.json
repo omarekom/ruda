@@ -192,6 +192,7 @@
       "coversName": "A module's top left cell holds its name, so no copy can lie there",
       "copied": "Copied {width} × {height}",
       "cut": "Cut {width} × {height}",
+      "nameRequired": "A module needs a name",
       "nameTaken": "There's already a module called {name}",
       "invalidText": "A description can't hold tabs or other control characters"
     }
@@ -421,7 +422,7 @@
       "holdModule": "Take it in hand",
       "findModule": "Show it and all its copies",
       "selectSource": "Select its source in the world",
-      "removeModule": "End the module (its blocks stay)",
+      "dissolveModule": "Dissolve the module into plain blocks",
       "close": "Close",
       "resizeArea": "Resize (drag an edge or a corner)",
       "lastModule": "Last module again",
@@ -442,9 +443,8 @@
     "open": "Modules",
     "title": "Modules",
     "empty": "No modules yet.",
-    "how": "To make one, select an area (V, then drag) and choose Make module. Its name is the label in its top left cell.",
+    "how": "To make one, select an area (V, then drag), choose Make module and give it a name. The name is the label in its top left cell.",
     "uses": "Not used yet | Used once | Used {count}x",
-    "unnamed": "Module {id}",
     "noneUsed": "No module taken yet: choose one with E",
     "done": "Done",
     "place": "Place",
@@ -453,8 +453,8 @@
     "describe": "What it does, its inputs and outputs…",
     "rename": "Click to rename",
     "select": "Select",
-    "remove": "End module",
-    "removeTip": "Ends the module; its blocks stay where they are",
-    "removeUsed": "Used {count}x – remove its copies first"
+    "dissolve": "Dissolve",
+    "dissolveTip": "Turns the module back into plain blocks, which stay where they are",
+    "dissolveUsed": "Used {count}x – remove its copies first"
   }
 }

@@ -42,7 +42,7 @@ export function commandSound(
       // Only undo and redo come down to patches, and they are silent.
       return undefined;
     case 'describeModule':
-    case 'removeModule':
+    case 'dissolveModule':
       // Done in the modules panel, away from the world.
       return undefined;
   }
