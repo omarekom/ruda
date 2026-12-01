@@ -71,7 +71,8 @@ const BUILD_KEYS: readonly KeySection[] = [
       ['paste', 'Ctrl+V'],
     ],
   },
-  MODULE_KEYS,
+  // A double-click on a copy works only while building; working on areas, the left button selects.
+  { ...MODULE_KEYS, rows: [...MODULE_KEYS.rows, ['openTemplate', 'doubleClick']] },
   { ...GAME_SECTION, rows: [...GAME_SECTION.rows, ['menu', 'Esc']] },
 ];
 const SELECT_KEYS: readonly KeySection[] = [

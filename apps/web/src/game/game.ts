@@ -33,6 +33,11 @@ const BLINK_MS = 1600;
 const BLINK_PERIOD_MS = 400;
 /** Room left around a module and its copies when they are shown. */
 const SHOW_MARGIN_PX = 80;
+/**
+ * After a double-click jumps to a template, edits wait this long, so a click that was still on
+ * its way does not land in the template.
+ */
+const JUMP_EDIT_PAUSE_MS = 500;
 
 /** What the game tells its screen. */
 export interface GameEvents {
@@ -89,6 +94,8 @@ export class Game {
   private naming: Rect | undefined;
   /** The module last taken in hand, which Shift+E takes again. */
   private lastModule: number | undefined;
+  /** Until when (performance.now) edits are ignored, after jumping to a template. */
+  private editsPausedUntil = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -119,6 +126,7 @@ export class Game {
         const block = this.simulation.blocks.get(x, y);
         return block !== undefined && isInteractive(block);
       },
+      openTemplateAt: (x, y) => this.openTemplateAt(x, y),
       destroyAt: (sx, sy) => this.destroyAt(sx, sy),
       editLabelAt: (sx, sy) => this.requestLabelEdit(sx, sy),
       selecting: () => this.areaInput,
@@ -331,6 +339,23 @@ export class Game {
     this.flashModule(module);
   }
 
+  /**
+   * A double-click on a module copy brings its template into view, to be edited there; only
+   * the view changes, and edits wait a moment. Levers and buttons in a copy are used instead.
+   */
+  private openTemplateAt(x: number, y: number): boolean {
+    const world = this.simulation.blocks;
+    const instance = instanceAt(world, x, y);
+    const block = world.get(x, y);
+    if (!instance || (block && isInteractive(block))) return false;
+    const source = world.module(instance.module);
+    if (!source) return false;
+    this.revealAbove(source);
+    this.flashModule(instance.module);
+    this.editsPausedUntil = performance.now() + JUMP_EDIT_PAUSE_MS;
+    return true;
+  }
+
   /** Brings the area into view, zooming out only, in the part of the view above the hotbar. */
   private revealAbove(area: Rect): void {
     const [, viewHeight] = this.camera.viewSize;
@@ -465,6 +490,7 @@ export class Game {
   }
 
   private execute(command: Command): boolean {
+    if (performance.now() < this.editsPausedUntil) return false;
     const refusal = this.simulation.check(command);
     if (refusal) {
       this.events.refused(refusal);

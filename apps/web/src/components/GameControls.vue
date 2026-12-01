@@ -93,6 +93,7 @@ const SECTIONS: readonly (readonly [
       ['modules', 'E'],
       ['lastModule', 'Shift+E'],
       ['moduleName', 'T'],
+      ['openTemplate', 'doubleClick'],
     ],
   ],
   ['hotbar', [['slot', '1–9', '0']]],

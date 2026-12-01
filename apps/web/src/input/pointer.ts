@@ -16,6 +16,8 @@ export const LABEL_HOLD_MS = 1500;
 const HOLD_SHOWN_AFTER_MS = 300;
 /** Moving the cursor further than this (CSS px) while holding makes it a drag, not a hold. */
 const HOLD_SLOP_PX = 6;
+/** A second left press on the same cell within this long is a double-click. */
+const DOUBLE_CLICK_MS = 400;
 
 /** What the primary and secondary actions do to the world. */
 export interface PointerActions {
@@ -24,6 +26,11 @@ export interface PointerActions {
   readonly isInteractiveAt: (x: number, y: number) => boolean;
   /** Breaks whatever is under the screen point (CSS px on the canvas). */
   readonly destroyAt: (sx: number, sy: number) => void;
+  /**
+   * A double-click on the cell: brings into view the template of the module copy there, if
+   * that is what a double-click there does; false otherwise, and the press works as usual.
+   */
+  readonly openTemplateAt: (x: number, y: number) => boolean;
   /** Writes or edits the label at the screen point. */
   readonly editLabelAt: (sx: number, sy: number) => void;
   /**
@@ -67,6 +74,8 @@ export class PointerInput {
   /** The left button is down on areas. */
   private selecting = false;
   private hold: Hold | undefined;
+  /** The last left press on blocks, to tell a double-click. */
+  private lastPress: { readonly x: number; readonly y: number; readonly at: number } | undefined;
   /** Detached, e.g. while a menu is open, the view must not scroll from the edges. */
   private attached = false;
   /**
@@ -235,6 +244,7 @@ export class PointerInput {
     if (event.button === LEFT && (event.shiftKey || this.actions.selecting())) {
       if (!this.beginArea(event.shiftKey)) return;
     } else if (event.button === LEFT) {
+      if (this.doubleClicked(event.timeStamp)) return;
       this.beginPrimary();
       if (this.placing) this.startHold(event.offsetX, event.offsetY);
     } else if (event.button === RIGHT) {
@@ -247,6 +257,18 @@ export class PointerInput {
     }
     this.canvas.setPointerCapture(event.pointerId);
   };
+
+  /** Whether this left press makes a double-click that was taken care of. */
+  private doubleClicked(at: number): boolean {
+    const cell = this.focusedCell();
+    const last = this.lastPress;
+    this.lastPress = cell && { x: cell[0], y: cell[1], at };
+    if (!cell || !last || at - last.at > DOUBLE_CLICK_MS) return false;
+    if (last.x !== cell[0] || last.y !== cell[1]) return false;
+    // A third press is a new click, not another double-click.
+    this.lastPress = undefined;
+    return this.actions.openTemplateAt(...cell);
+  }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     const previous = this.cursor;

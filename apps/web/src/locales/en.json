@@ -133,7 +133,8 @@
         "dropArea": "Let go of the selection or the paste",
         "resizeArea": "Resize the selection (drag an edge or a corner)",
         "lastModule": "Take the last module again",
-        "makeModule": "Make a module of the selection"
+        "makeModule": "Make a module of the selection",
+        "openTemplate": "Go to a copy's template, to edit it"
       },
       "keys": {
         "middleDrag": "Middle drag",
@@ -146,7 +147,8 @@
         "arrows": "Arrows",
         "space": "Space",
         "delete": "Delete",
-        "shiftDrag": "Shift + left drag"
+        "shiftDrag": "Shift + left drag",
+        "doubleClick": "Double click"
       }
     },
     "worlds": {
@@ -425,7 +427,8 @@
       "lastModule": "Last module again",
       "nextControl": "Next button or field",
       "dropArea": "Deselect, or let go of the paste",
-      "makeModule": "Make module"
+      "makeModule": "Make module",
+      "openTemplate": "Go to a copy's template"
     },
     "sections": {
       "view": "View",
