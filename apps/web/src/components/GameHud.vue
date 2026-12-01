@@ -273,21 +273,25 @@ function toggleDebug(): void {
 }
 
 /*
- * The hotbar slides down out of view; once it is mostly gone, the action bar comes in from a
- * little above, fading in as it settles, so the two never cross. Going back, the action bar
- * lifts and fades first and the hotbar slides up after it.
+ * The two bars trade places in one motion: the one leaving speeds up as it goes (the hotbar
+ * down out of view, the action bar up a little), fading out, while the one coming settles in
+ * slowing down, fading in. They overlap in time, so there is no empty moment between them.
  */
 .docked {
-  transition: transform 0.18s ease-in-out;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.docked.away {
+  opacity: 0;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
 }
 
 /* Below the bottom edge of the screen, past the dock's own distance from it. */
-.docked.away {
+.docked.away:not(.action-bar) {
   transform: translateY(calc(100% + 24px));
-}
-
-.docked:not(.away) {
-  transition-delay: 0.1s;
 }
 
 .action-bar {
@@ -295,16 +299,10 @@ function toggleDebug(): void {
   bottom: 0;
   left: 50%;
   translate: -50% 0;
-  transition:
-    transform 0.2s ease-out,
-    opacity 0.2s ease-out;
 }
 
 .action-bar.away {
-  opacity: 0;
-  transform: translateY(-14px);
-  transition-duration: 0.12s;
-  transition-timing-function: ease-in;
+  transform: translateY(-12px);
 }
 
 @media (prefers-reduced-motion: reduce) {
