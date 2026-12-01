@@ -32,7 +32,11 @@ describe('module names', () => {
 
   it('refuses a module without a valid name', () => {
     const sim = new Simulation();
-    for (const name of ['', ' x', 'tab\there']) {
+    expect(sim.check({ kind: 'makeModule', area: at(0), name: '' })).toEqual({
+      reason: 'name_required',
+      module: 1,
+    });
+    for (const name of [' x', 'tab\there']) {
       expect(sim.check({ kind: 'makeModule', area: at(0), name })).toEqual({
         reason: 'invalid_text',
       });

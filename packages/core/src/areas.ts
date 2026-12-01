@@ -293,6 +293,7 @@ export function removePatch(world: ReadonlyWorld, area: Rect): Patch | Refusal {
  * cell, which takes the name if it does not hold it yet.
  */
 export function makeModulePatch(world: ReadonlyWorld, area: Rect, name: string): Patch | Refusal {
+  if (name === '') return { reason: 'name_required', module: world.nextModuleId };
   if (!isValidLabel(name)) return { reason: 'invalid_text' };
   const current = world.label(area.x, area.y);
   const renamed = current !== name;

@@ -433,7 +433,8 @@ export class Game {
     const area = this.naming;
     this.naming = undefined;
     if (area && area.x === x && area.y === y) {
-      if (text && this.execute({ kind: 'makeModule', area, name: text }))
+      // Without a name (also when given up with Esc) the refusal says why nothing was made.
+      if (this.execute({ kind: 'makeModule', area, name: text ?? '' }))
         this.areas.select(undefined);
     } else if (text !== undefined) {
       this.setLabel(x, y, text);
@@ -472,8 +473,9 @@ export class Game {
    */
   private requestLabelEdit(sx: number, sy: number): void {
     const [x, y] = this.renderer.labelAt(sx, sy) ?? this.camera.cellAt(sx, sy);
+    // Only a lock is known before typing; whether the text can be kept is checked once given.
     const refusal = this.simulation.check({ kind: 'label', x, y, text: '' });
-    if (refusal) this.events.refused(refusal);
+    if (refusal?.reason === 'locked') this.events.refused(refusal);
     else this.events.editLabel(x, y, this.simulation.blocks.label(x, y) ?? '');
   }
 
