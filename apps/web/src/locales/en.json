@@ -215,8 +215,7 @@
     "panels": "Debug panels",
     "panelNames": {
       "info": "info",
-      "contents": "contents",
-      "overview": "overview"
+      "contents": "contents"
     },
     "time": {
       "label": "Time",
@@ -226,10 +225,6 @@
       "normal": "Normal speed ({ticks} ticks/s)",
       "fast": "Fast ({ticks} ticks/s)",
       "max": "As fast as the browser can"
-    },
-    "overview": {
-      "title": "Overview",
-      "hint": "Click to look there"
     },
     "contents": {
       "title": "World contents",

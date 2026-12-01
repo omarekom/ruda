@@ -1,5 +1,5 @@
 import { Direction } from '@ruda/core';
-import { nightSlabFloor, PALETTE, PLATE_DEPTH, paintBevel, slabFloor } from './blockTextures';
+import { nightSlabFloor, PLATE_DEPTH, paintBevel, slabFloor } from './blockTextures';
 import { drawFromTable, type Skin } from './skin';
 import { isSolid, texturedLooks, tiledFloor } from './textured';
 
@@ -73,7 +73,6 @@ export const workshopSkin: Skin = {
   background: '#d2ccc0',
   grid: 'rgba(0, 0, 0, 0)',
   hover: 'rgba(0, 0, 0, 0.6)',
-  ink: PALETTE.stone[0],
   // Overlay makes light glow on the pale floor instead of just staining it.
   glow: { mode: 'overlay', strength: 2.5, overBlocks: 0 },
   light: LIGHT,
@@ -87,7 +86,6 @@ export const workshopNightSkin: Skin = {
   background: '#2a2c31',
   grid: 'rgba(0, 0, 0, 0)',
   hover: 'rgba(255, 255, 255, 0.7)',
-  ink: PALETTE.stone[0],
   glow: { mode: 'lighter', strength: 0.9, overBlocks: 0.15 },
   light: LIGHT,
   drawBlock,

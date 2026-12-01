@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { moduleName, type BlockType, type Rect } from '@ruda/core';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Game } from '../game/game';
 import { inspect, type Inspection } from '../game/inspect';
 import { MAX_SPEED, TICKS_PER_SECOND } from '../game/tickLoop';
 import { APP_VERSION } from '../version';
 import { DEFAULT_CELL_SIZE } from '../renderer/camera';
-import { drawOverview, overviewToWorld } from '../renderer/overview';
-import type { Skin } from '../renderer/skins/skin';
 import PixelIcon from './PixelIcon.vue';
 
 const INFO_INTERVAL_MS = 100;
 const RATE_INTERVAL_MS = 500;
-const OVERVIEW_INTERVAL_MS = 200;
 const CONTENTS_INTERVAL_MS = 1000;
 const SPEEDS = [
   { speed: 1, icon: 'play', tip: 'debug.time.normal' },
@@ -22,16 +19,14 @@ const SPEEDS = [
 ] as const;
 const DIRECTION_NAMES = ['north', 'east', 'south', 'west'] as const;
 
-type Panel = 'info' | 'contents' | 'overview';
+type Panel = 'info' | 'contents';
 const PANELS: readonly { readonly panel: Panel; readonly key: string; readonly code: string }[] = [
   { panel: 'info', key: 'I', code: 'KeyI' },
   { panel: 'contents', key: 'C', code: 'KeyC' },
-  { panel: 'overview', key: 'O', code: 'KeyO' },
 ];
 
 const props = defineProps<{
   game: Game;
-  skin: Skin;
   paused: boolean;
   /** Ticks per second as a multiple of the normal rate; MAX_SPEED for as fast as possible. */
   speed: number;
@@ -46,7 +41,7 @@ const emit = defineEmits<{
 }>();
 const { t } = useI18n();
 
-const shown = ref<Record<Panel, boolean>>({ info: true, contents: false, overview: false });
+const shown = ref<Record<Panel, boolean>>({ info: true, contents: false });
 const tick = ref(0);
 const rate = ref(0);
 const cell = shallowRef<readonly [number, number]>();
@@ -57,7 +52,6 @@ const selection = shallowRef<Rect>();
 const moduleText = ref('–');
 const counts = shallowRef<readonly (readonly [BlockType, number])[]>([]);
 const total = ref(0);
-const overview = useTemplateRef<HTMLCanvasElement>('overview');
 const timers: ReturnType<typeof setInterval>[] = [];
 let rateSample = { tick: 0, at: 0 };
 
@@ -96,18 +90,6 @@ function refreshContents(): void {
   });
   counts.value = [...byType].sort(([, a], [, b]) => b - a);
   total.value = props.game.blocks.blockCount;
-}
-
-function refreshOverview(): void {
-  if (overview.value)
-    drawOverview(overview.value, props.game.blocks, props.game.camera, props.skin);
-}
-
-function onOverviewClick(event: MouseEvent): void {
-  if (!overview.value) return;
-  props.game.camera.centerOn(
-    ...overviewToWorld(overview.value, props.game.camera, event.offsetX, event.offsetY),
-  );
 }
 
 function toggle(panel: Panel): void {
@@ -160,7 +142,6 @@ onMounted(() => {
   timers.push(
     setInterval(refreshInfo, INFO_INTERVAL_MS),
     setInterval(refreshRate, RATE_INTERVAL_MS),
-    setInterval(refreshOverview, OVERVIEW_INTERVAL_MS),
     setInterval(refreshContents, CONTENTS_INTERVAL_MS),
   );
   window.addEventListener('keydown', onKeyDown);
@@ -255,15 +236,6 @@ onBeforeUnmount(() => {
     </button>
 
     <div class="bottom">
-      <section v-if="shown.overview" class="panel blocky-panel">
-        <h2>{{ t('debug.overview.title') }}</h2>
-        <canvas
-          ref="overview"
-          class="overview"
-          :data-tip="t('debug.overview.hint')"
-          @click="onOverviewClick"
-        />
-      </section>
       <section v-if="shown.contents" class="panel blocky-panel">
         <h2>{{ t('debug.contents.title') }}</h2>
         <dl class="counts">
@@ -419,20 +391,6 @@ b {
   margin: 0 0 6px;
   color: #bbb;
   font: 14px var(--font-pixel);
-}
-
-.overview {
-  display: block;
-  width: 100%;
-  height: 150px;
-  border: 2px solid #000;
-  background: rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-}
-
-.overview[data-tip]::after {
-  top: auto;
-  bottom: calc(100% + 8px);
 }
 
 .counts {

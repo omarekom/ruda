@@ -106,7 +106,7 @@ const DEBUG_KEYS: KeySection = {
   rows: [
     ['pause', 'P'],
     ['step', '.'],
-    ['panels', 'I', 'C', 'O'],
+    ['panels', 'I', 'C'],
   ],
 };
 const MENU_KEYS: readonly KeyRow[] = [
@@ -391,7 +391,6 @@ onBeforeUnmount(() => {
     <DebugHud
       v-if="debugOn && game"
       :game="game"
-      :skin="worldSkin"
       :paused="debugPaused"
       :speed="debugSpeed"
       :active="inputEnabled"

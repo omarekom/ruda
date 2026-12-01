@@ -40,8 +40,6 @@ export interface Skin {
   readonly background: string;
   readonly grid: string;
   readonly hover: string;
-  /** A neutral foreground colour, e.g. for inert blocks on the overview. */
-  readonly ink: string;
   /**
    * How the light is blended in. All lights are added up at `strength`, then blended with
    * `mode` onto the floor under the blocks, and once more over them at `overBlocks` (0 for
