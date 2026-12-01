@@ -171,7 +171,7 @@ function randomCommand(
     case 4:
       return { kind: 'label', x: cell(), y: cell(), text: next(3) === 0 ? '' : `L${next(9)}` };
     case 5:
-      return { kind: 'makeModule', area: rect() };
+      return { kind: 'makeModule', area: rect(), name: `M${next(9)}` };
     case 6: {
       const modules = [...sim.blocks.modules];
       const module = modules[next(modules.length)];

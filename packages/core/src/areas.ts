@@ -22,6 +22,7 @@ import {
   sameName,
 } from './modules';
 import { pistonPartner } from './pistons';
+import { isValidLabel } from './labels';
 import type { Instance, ModuleArea, ReadonlyWorld } from './world';
 
 export type PlacedBlock = readonly [x: number, y: number, block: Block];
@@ -93,8 +94,10 @@ export type Refusal =
   | { readonly reason: 'splits_piston' }
   /** The world no longer holds what the edit removes (time went on since). */
   | { readonly reason: 'changed' }
-  /** A description that is too long or holds control characters. */
+  /** A description or a name that is too long or holds control characters. */
   | { readonly reason: 'invalid_text' }
+  /** The module would be left without a name. */
+  | { readonly reason: 'name_required'; readonly module: number }
   /** Another module, `module`, already has that name. */
   | { readonly reason: 'name_taken'; readonly module: number };
 
@@ -285,18 +288,31 @@ export function removePatch(world: ReadonlyWorld, area: Rect): Patch | Refusal {
   return 'reason' in content ? content : { remove: content, add: EMPTY_CONTENT, from: area };
 }
 
-/** The patch that makes the area a new module's source. */
-export function makeModulePatch(world: ReadonlyWorld, area: Rect): Patch {
+/**
+ * The patch that makes the area a new module's source, named by the label in its top left
+ * cell, which takes the name if it does not hold it yet.
+ */
+export function makeModulePatch(world: ReadonlyWorld, area: Rect, name: string): Patch | Refusal {
+  if (!isValidLabel(name)) return { reason: 'invalid_text' };
+  const current = world.label(area.x, area.y);
+  const renamed = current !== name;
   return {
-    remove: EMPTY_CONTENT,
-    add: { ...EMPTY_CONTENT, modules: [{ id: world.nextModuleId, ...area }] },
+    remove: {
+      ...EMPTY_CONTENT,
+      labels: renamed && current !== undefined ? [[area.x, area.y, current]] : [],
+    },
+    add: {
+      ...EMPTY_CONTENT,
+      labels: renamed ? [[area.x, area.y, name]] : [],
+      modules: [{ id: world.nextModuleId, ...area }],
+    },
     from: area,
     to: area,
   };
 }
 
-/** The patch that ends a module, leaving the blocks and labels of its source as they are. */
-export function removeModulePatch(world: ReadonlyWorld, module: number): Patch | Refusal {
+/** The patch that dissolves a module, leaving the blocks and labels of its source as they are. */
+export function dissolveModulePatch(world: ReadonlyWorld, module: number): Patch | Refusal {
   const source = world.module(module);
   if (!source) return { reason: 'changed' };
   return {
@@ -349,11 +365,12 @@ export function checkPatch(world: ReadonlyWorld, patch: Patch): Refusal | undefi
 }
 
 /**
- * No two modules may share a name. Only modules whose name the patch changes are checked (a
- * new module, a label put into or taken from a source's corner, an undone deletion), so a
- * file that already held the same name twice can still be edited.
+ * Every module has a name of its own: no patch may leave a module without the label in its
+ * corner, or give it a name another module has. Only names the patch changes are checked (a
+ * new module, a label put into or taken from a source's corner, an undone deletion); the others
+ * were checked when they were given.
  */
-function checkNames(world: ReadonlyWorld, { remove, add }: Patch): Refusal | undefined {
+export function checkNames(world: ReadonlyWorld, { remove, add }: Patch): Refusal | undefined {
   if (remove.labels.length + add.labels.length + add.modules.length === 0) return undefined;
   const addedLabels = new Map(add.labels.map(([x, y, text]) => [cellKey(x, y), text]));
   const removedLabels = new Set(remove.labels.map(([x, y]) => cellKey(x, y)));
@@ -367,9 +384,9 @@ function checkNames(world: ReadonlyWorld, { remove, add }: Patch): Refusal | und
     ...add.modules,
   ].map((source) => ({ id: source.id, name: labelAfter(source.x, source.y) }));
   for (const { id, name } of after) {
-    if (name === undefined) continue;
     const before = world.module(id);
     if (before && world.label(before.x, before.y) === name) continue;
+    if (name === undefined) return { reason: 'name_required', module: id };
     const other = after.find(
       (module) => module.id !== id && module.name !== undefined && sameName(module.name, name),
     );
@@ -436,6 +453,9 @@ export function checkLayout(world: ReadonlyWorld, patch: Patch): Refusal | undef
     const refused = place(instance);
     if (refused) return refused;
   }
+  // Said before cells taken, since the name label is what takes the cell.
+  const named = coveredName(add, modules, instances);
+  if (named) return named;
 
   // Cells of instances that stay are locked; cells of added instances are filled by this patch.
   const lockedBy = (x: number, y: number): number | undefined => {
@@ -484,8 +504,7 @@ export function checkLayout(world: ReadonlyWorld, patch: Patch): Refusal | undef
       container: [...modules.values()].find((source) => rectInside(rect, source))?.id,
     })),
   );
-  if (cycle) return { reason: 'contains_itself', ...cycle };
-  return coveredName(add, modules, instances);
+  return cycle && { reason: 'contains_itself', ...cycle };
 }
 
 /**

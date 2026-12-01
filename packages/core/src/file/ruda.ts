@@ -1,4 +1,4 @@
-import { checkLayout, EMPTY_CONTENT, type Refusal } from '../areas';
+import { checkLayout, checkNames, EMPTY_CONTENT, type Patch, type Refusal } from '../areas';
 import { blockFromState, isBlockType, stateOf, type Block } from '../blocks';
 import { cellKey, isInWorld, type Rotation } from '../coords';
 import { isValidDescription, isValidLabel } from '../labels';
@@ -236,10 +236,9 @@ function addModules(world: World, modules: unknown, report: Report): void {
       continue;
     }
     const source: ModuleArea = { id, x, y, width, height };
-    const refusal = checkLayout(world, {
-      remove: EMPTY_CONTENT,
-      add: { ...EMPTY_CONTENT, modules: [source] },
-    });
+    const patch: Patch = { remove: EMPTY_CONTENT, add: { ...EMPTY_CONTENT, modules: [source] } };
+    // Labels come first, so the module's name is already in its corner.
+    const refusal = checkLayout(world, patch) ?? checkNames(world, patch);
     if (refusal) {
       report(`Module ${id} cannot be placed: ${refusalText(refusal)}`);
       continue;
@@ -304,6 +303,10 @@ function refusalText(refusal: Refusal): string {
       return `module ${refusal.module} would contain itself`;
     case 'changed':
       return 'its id is used twice or its module is missing';
+    case 'name_required':
+      return 'it has no name label in its top left cell';
+    case 'name_taken':
+      return `module ${refusal.module} has the same name`;
     default:
       return refusal.reason.replace('_', ' ');
   }

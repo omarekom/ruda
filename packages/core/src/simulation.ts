@@ -12,7 +12,7 @@ import {
   makeModulePatch,
   movePatch,
   pastePatch,
-  removeModulePatch,
+  dissolveModulePatch,
   removePatch,
   type Patch,
   type PlacedBlock,
@@ -170,14 +170,14 @@ export class Simulation {
   private checkCell(command: CellCommand): Refusal | undefined {
     const { x, y } = command;
     if (!isInWorld(x, y)) return { reason: 'outside' };
-    if (command.kind === 'label' && command.text !== '') {
-      // The label in a source's top left cell is the module's name, which must be its own.
+    if (command.kind === 'label') {
+      // The label in a source's top left cell is the module's name: always there, and its own.
       const source = sourceAt(this.world, x, y);
-      const taken =
-        source?.x === x && source.y === y
-          ? moduleNamed(this.world, command.text, source.id)
-          : undefined;
-      if (taken !== undefined) return { reason: 'name_taken', module: taken };
+      if (source?.x === x && source.y === y) {
+        if (command.text === '') return { reason: 'name_required', module: source.id };
+        const taken = moduleNamed(this.world, command.text, source.id);
+        if (taken !== undefined) return { reason: 'name_taken', module: taken };
+      }
     }
     const instance = instanceAt(this.world, x, y);
     if (!instance) return undefined;
@@ -235,12 +235,12 @@ export class Simulation {
         return pastePatch(this.world, command.x, command.y, command.fragment);
       case 'removeArea':
         return removePatch(this.world, command.area);
-      case 'removeModule':
-        return removeModulePatch(this.world, command.module);
+      case 'dissolveModule':
+        return dissolveModulePatch(this.world, command.module);
       case 'moveArea':
         return movePatch(this.world, command.area, command.toX, command.toY, command.rotation);
       case 'makeModule':
-        return makeModulePatch(this.world, command.area);
+        return makeModulePatch(this.world, command.area, command.name);
       case 'patch':
         return withCurrentInstances(this.world, command.patch);
     }

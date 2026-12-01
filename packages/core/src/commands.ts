@@ -31,10 +31,10 @@ export type AreaCommand =
       readonly toY: number;
       readonly rotation: Rotation;
     }
-  /** Makes the area the source of a new module. */
-  | { readonly kind: 'makeModule'; readonly area: Rect }
-  /** Ends a module that is not used; the blocks and labels of its source stay as they are. */
-  | { readonly kind: 'removeModule'; readonly module: number }
+  /** Makes the area the source of a new module, with its name in the top left cell. */
+  | { readonly kind: 'makeModule'; readonly area: Rect; readonly name: string }
+  /** Dissolves a module that is not used; the blocks and labels of its source stay as they are. */
+  | { readonly kind: 'dissolveModule'; readonly module: number }
   /** Removes and adds exact content; what the other area commands come down to, and their undo. */
   | { readonly kind: 'patch'; readonly patch: Patch };
 

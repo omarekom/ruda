@@ -21,10 +21,11 @@ import { simulationFrom } from './helpers';
 
 const stone = createBlock('stone');
 
-/** Makes the area a module and returns its id. */
+/** Makes the area a module, named by its corner label or else by its id, and returns its id. */
 function makeModule(sim: Simulation, area: Rect): number {
   const id = sim.blocks.nextModuleId;
-  expect(sim.execute({ kind: 'makeModule', area })).toBe(true);
+  const name = sim.blocks.label(area.x, area.y) ?? `M${id}`;
+  expect(sim.execute({ kind: 'makeModule', area, name })).toBe(true);
   return id;
 }
 
@@ -253,7 +254,7 @@ describe('modules', () => {
   it('undoes making a module and placing an instance', () => {
     const sim = simulationFrom('S');
     const history = new History(sim);
-    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 }, name: 'M' });
     const fragment = moduleFragment(sim.blocks, 1);
     if (!fragment) throw new Error('No module');
     history.execute({ kind: 'paste', x: 2, y: 0, fragment });
@@ -273,7 +274,7 @@ describe('modules', () => {
     const sim = simulationFrom('Lp');
     sim.execute({ kind: 'place', x: 2, y: 0, block: stone });
     const history = new History(sim);
-    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 6, height: 1 } });
+    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 6, height: 1 }, name: 'M' });
     const fragment = moduleFragment(sim.blocks, 1);
     if (!fragment) throw new Error('No module');
     history.execute({ kind: 'paste', x: 0, y: 3, fragment });
@@ -346,10 +347,10 @@ describe('module dependencies', () => {
     const module = makeModule(sim, { x: 0, y: 0, width: 3, height: 3 });
     const fragment = moduleFragment(sim.blocks, module);
     if (!fragment) throw new Error('No module');
+    // A copy as large as its source could only lie on it whole, over its name.
     expect(sim.check({ kind: 'paste', x: 0, y: 0, fragment })).toEqual({
-      reason: 'contains_itself',
+      reason: 'covers_name',
       module,
-      contained: module,
     });
   });
 
@@ -378,7 +379,9 @@ describe('module dependencies', () => {
     });
     expect(sim.check({ kind: 'paste', x: 1, y: 0, fragment })).toBeUndefined();
     placeInstance(sim, inner, 12, 4);
-    expect(sim.check({ kind: 'makeModule', area: { x: 12, y: 4, width: 3, height: 3 } })).toEqual({
+    expect(
+      sim.check({ kind: 'makeModule', area: { x: 12, y: 4, width: 3, height: 3 }, name: 'M' }),
+    ).toEqual({
       reason: 'covers_name',
       module: 3,
     });
@@ -389,6 +392,10 @@ describe('module dependencies', () => {
       rudaversion: 3,
       name: 'x',
       blocks: {},
+      labels: [
+        [0, 0, 'A'],
+        [10, 0, 'B'],
+      ],
       modules: [
         [1, 0, 0, 5, 5],
         [2, 10, 0, 5, 5],
@@ -423,6 +430,10 @@ describe('modules in files', () => {
       rudaversion: 3,
       name: 'x',
       blocks: {},
+      labels: [
+        [0, 0, 'A'],
+        [4, 4, 'B'],
+      ],
       modules: [
         [1, 0, 0, 5, 5],
         [2, 4, 4, 5, 5],
@@ -437,7 +448,7 @@ describe('module descriptions', () => {
   it('describes a module outside the history and keeps it in the file', () => {
     const sim = simulationFrom('S');
     const history = new History(sim);
-    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 }, name: 'M' });
     const text = 'Adds two bits.\nInputs on the left, sum on the right.';
     expect(history.execute({ kind: 'describeModule', module: 1, text })).toBe(true);
     expect(sim.blocks.description(1)).toBe(text);
@@ -465,7 +476,7 @@ describe('module descriptions', () => {
 
   it('refuses a description with control characters or one too long', () => {
     const sim = simulationFrom('S');
-    sim.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    sim.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 }, name: 'M' });
     for (const text of ['tab\there', 'x'.repeat(2001)]) {
       expect(sim.check({ kind: 'describeModule', module: 1, text })).toEqual({
         reason: 'invalid_text',
@@ -475,7 +486,7 @@ describe('module descriptions', () => {
 
   it('keeps the description of a module whose source moves', () => {
     const sim = simulationFrom('S');
-    sim.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 } });
+    sim.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 1, height: 1 }, name: 'M' });
     sim.execute({ kind: 'describeModule', module: 1, text: 'Note' });
     const area = { x: 0, y: 0, width: 1, height: 1 };
     sim.execute({ kind: 'moveArea', area, toX: 4, toY: 0, rotation: 0 });
@@ -488,8 +499,8 @@ describe('ending a module', () => {
   it('ends an unused module and keeps its blocks, undone in one step', () => {
     const sim = simulationFrom('S');
     const history = new History(sim);
-    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 } });
-    expect(history.execute({ kind: 'removeModule', module: 1 })).toBe(true);
+    history.execute({ kind: 'makeModule', area: { x: 0, y: 0, width: 2, height: 1 }, name: 'M' });
+    expect(history.execute({ kind: 'dissolveModule', module: 1 })).toBe(true);
     expect(sim.blocks.module(1)).toBeUndefined();
     expect(sim.blocks.get(0, 0)).toEqual(stone);
     history.undo();
@@ -500,7 +511,7 @@ describe('ending a module', () => {
     const sim = simulationFrom('S');
     const module = makeModule(sim, { x: 0, y: 0, width: 1, height: 1 });
     placeInstance(sim, module, 3, 0);
-    expect(sim.check({ kind: 'removeModule', module })).toEqual({
+    expect(sim.check({ kind: 'dissolveModule', module })).toEqual({
       reason: 'in_use',
       module,
       count: 1,
