@@ -220,6 +220,28 @@ describe('growing a selection to whole copies', () => {
     expect(tool.overlay(16)?.selection?.shown).toEqual(copy);
   });
 
+  it('glides from a selected copy to a cell selected away from it', () => {
+    const simulation = new Simulation();
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 0, y: 0, width: 3, height: 2 },
+      name: 'M6',
+    });
+    const fragment = moduleFragment(simulation.blocks, 1);
+    if (!fragment) throw new Error('No module');
+    simulation.execute({ kind: 'paste', x: 10, y: 10, fragment });
+    const tool = toolFor(simulation);
+    tool.press(11.5, 11.5, true);
+    tool.release();
+    tool.overlay(16);
+    tool.press(20.5, 20.5, true);
+    const shown = tool.overlay(16)?.selection?.shown;
+    expect(tool.selection).toEqual({ x: 20, y: 20, width: 1, height: 1 });
+    // On its way from the copy to the cell, not there yet.
+    expect(shown?.x).toBeGreaterThan(10);
+    expect(shown?.x).toBeLessThan(20);
+  });
+
   it('says so when the copies make it too large', () => {
     const simulation = new Simulation();
     simulation.execute({

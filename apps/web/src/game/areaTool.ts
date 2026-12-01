@@ -376,11 +376,12 @@ export class AreaTool {
     const rect = this.drag?.kind === 'move' ? undefined : this.selected;
     // While an edge or a new selection is dragged, it follows the cursor exactly; let go, it
     // glides onto the cells it snapped to. Where it takes in a module copy, it glides out to
-    // the whole copy at once, also when the press is on a copy, instead of growing to it later.
+    // the whole copy at once, also when the press is on a copy, instead of growing to it later;
+    // and a new selection glides over from the old one until it is dragged beyond its first cell.
     const live = this.liveRect();
     const shown = !live
       ? this.shownSelection.update(rect, dtMs)
-      : live.exact
+      : live.followsCursor
         ? this.shownSelection.jump(live.rect)
         : this.shownSelection.update(live.rect, dtMs);
     const handle = this.activeHandle();
@@ -396,12 +397,12 @@ export class AreaTool {
   }
 
   /** The selection as the cursor drags it, between whole cells; undefined unless dragging. */
-  private liveRect(): { readonly rect: Rect; readonly exact: boolean } | undefined {
+  private liveRect(): { readonly rect: Rect; readonly followsCursor: boolean } | undefined {
     const { drag, point } = this;
     if (!point) return undefined;
     const [wx, wy] = point;
     if (drag?.kind === 'resize') {
-      return { rect: resized(drag.from, drag.edges, wx, wy, false), exact: true };
+      return { rect: resized(drag.from, drag.edges, wx, wy, false), followsCursor: true };
     }
     if (drag?.kind !== 'select') return undefined;
     // From the cell it started in to the cursor, at least that whole cell.
@@ -415,7 +416,8 @@ export class AreaTool {
       height: Math.max(ay + 1, wy) - top,
     };
     const rect = this.wholeInstances(span);
-    return { rect, exact: rect === span };
+    const dragged = span.width > 1 || span.height > 1;
+    return { rect, followsCursor: dragged && rect === span };
   }
 
   /**
