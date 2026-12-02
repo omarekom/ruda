@@ -474,6 +474,70 @@ describe('modules in files', () => {
     expect(() => parseWorld(text)).toThrow(RudaFileError);
     expect(repairWorld(text).problems).toHaveLength(1);
   });
+
+  const file = (modules: unknown, instances?: unknown): string =>
+    JSON.stringify({
+      rudaversion: 3,
+      name: 'x',
+      blocks: { stone: [0, 0] },
+      labels: [[0, 0, 'A']],
+      modules,
+      ...(instances !== undefined && { instances }),
+    });
+
+  it.each([
+    ['a module list that is not a list', file({ 1: [0, 0, 1, 1] })],
+    ['a module with too few numbers', file([[1, 0, 0, 1]])],
+    ['a module with a cell that is not a whole number', file([[1, 0.5, 0, 1, 1]])],
+    ['a module of no size', file([[1, 0, 0, 0, 1]])],
+    ['a module larger than an area may be', file([[1, 0, 0, 257, 1]])],
+    ['a module reaching out of the world', file([[1, 0, 0, 32001, 1]])],
+    ['a description that is not text', file([[1, 0, 0, 1, 1, 5]])],
+    ['a description with control characters', file([[1, 0, 0, 1, 1, 'a\tb']])],
+    [
+      'the same module id twice',
+      file([
+        [1, 0, 0, 1, 1],
+        [1, 5, 5, 1, 1],
+      ]),
+    ],
+    ['an instance of a missing module', file([[1, 0, 0, 1, 1]], [[1, 7, 3, 0, 0]])],
+    ['an instance turned more than three times', file([[1, 0, 0, 1, 1]], [[1, 1, 3, 0, 4]])],
+    ['an instance with a text', file([[1, 0, 0, 1, 1]], [[1, 1, 3, 0, 0, 'x']])],
+    [
+      'the same instance id twice',
+      file(
+        [[1, 0, 0, 1, 1]],
+        [
+          [1, 1, 3, 0, 0],
+          [1, 1, 5, 0, 0],
+        ],
+      ),
+    ],
+    [
+      'overlapping instances',
+      file(
+        [[1, 0, 0, 1, 1]],
+        [
+          [1, 1, 3, 0, 0],
+          [2, 1, 3, 0, 0],
+        ],
+      ),
+    ],
+    ['an instance on the source', file([[1, 0, 0, 1, 1]], [[1, 1, 0, 0, 0]])],
+  ])('rejects %s and leaves only that out when repairing', (_what, text) => {
+    expect(() => parseWorld(text)).toThrow(RudaFileError);
+    const repaired = repairWorld(text);
+    expect(repaired.problems).toHaveLength(1);
+    expect(repaired.world.get(0, 0)).toEqual(stone);
+  });
+
+  it('keeps giving out new ids after the highest ones in a file', () => {
+    const text = file([[7, 0, 0, 1, 1]], [[4, 7, 3, 0, 0]]);
+    const sim = new Simulation(parseWorld(text).world);
+    expect(sim.blocks.nextModuleId).toBe(8);
+    expect(sim.blocks.nextInstanceId).toBe(5);
+  });
 });
 
 describe('module descriptions', () => {
