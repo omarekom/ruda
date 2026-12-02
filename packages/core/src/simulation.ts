@@ -258,6 +258,15 @@ export class Simulation {
       if (partner) writer.setBlock(...partner, undefined);
     }
     for (const [x, y] of remove.labels) writer.setLabel(x, y, undefined);
+    // Copies of a removed instance nested in other copies show its name in their own top left
+    // cell, which no cell of the outer source turns to, so syncing would leave it behind.
+    const nestedNames = remove.instances.flatMap(({ id }) =>
+      placementsThrough(this.world, id).filter(({ path }) => path[0] !== id),
+    );
+    for (const { x, y, reserved } of nestedNames) {
+      const outerName = reserved.some(([rx, ry]) => rx === x && ry === y);
+      if (!outerName && this.world.label(x, y) !== undefined) writer.setLabel(x, y, undefined);
+    }
     for (const { id } of remove.instances) this.world.removeInstance(id);
     for (const { id } of remove.modules) this.world.removeModule(id);
     for (const source of add.modules) this.world.setModule(source);

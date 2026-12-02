@@ -339,6 +339,38 @@ describe('nested modules', () => {
     placeInstance(sim, inner, 2, 2);
     expect(sim.blocks.get(2, 5)).toEqual(stone);
   });
+
+  it('takes the name of a nested copy away from turned outer copies with it', () => {
+    // A 1 × 2 inner module, turned upside down inside a 3 × 3 outer one, whose copy is turned
+    // a quarter: the nested copy's name sits in its own top left cell, which no cell of the
+    // outer source turns to.
+    const sim = simulationFrom('S\nS');
+    const inner = makeModule(sim, { x: 0, y: 0, width: 1, height: 2 });
+    const outer = makeModule(sim, { x: 4, y: 0, width: 3, height: 3 });
+    placeInstance(sim, outer, 0, 5, 1);
+    placeInstance(sim, inner, 5, 1, 2);
+    const labels = (): string[] => {
+      const found: string[] = [];
+      sim.blocks.forEachLabel((x, y, text) => {
+        if (y >= 5) found.push(`${x},${y} ${text}`);
+      });
+      return found.sort();
+    };
+    expect(labels()).toEqual(['0,5 M2', '0,6 M1']);
+    const history = new History(sim);
+    history.execute({ kind: 'removeArea', area: { x: 5, y: 1, width: 1, height: 2 } });
+    expect(labels()).toEqual(['0,5 M2']);
+    history.undo();
+    expect(labels()).toEqual(['0,5 M2', '0,6 M1']);
+    history.execute({
+      kind: 'moveArea',
+      area: { x: 5, y: 1, width: 1, height: 2 },
+      toX: 6,
+      toY: 1,
+      rotation: 0,
+    });
+    expect(labels()).toEqual(['0,5 M2', '0,7 M1']);
+  });
 });
 
 describe('module dependencies', () => {

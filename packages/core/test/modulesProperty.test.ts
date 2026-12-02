@@ -20,13 +20,21 @@ import {
   type Rect,
   type Rotation,
 } from '../src';
-import { labelTarget, rotateBlock, sameStructure } from '../src/modules';
+import {
+  holdsPiston,
+  labelTarget,
+  moduleName,
+  rotateBlock,
+  sameName,
+  sameStructure,
+} from '../src/modules';
 import { findBrokenPistons } from '../src/pistons';
 
 /**
  * Random edits, area commands, undo, redo and ticks on a small world, checking after every
- * step what must always hold: copies match their source, the file round-trips strictly, the
- * derived power matches a fresh simulation, and redo right after undo restores the world.
+ * step what must always hold: copies match their source, every module has a name of its own,
+ * the file round-trips strictly, the derived power matches a fresh simulation, an edit that is
+ * refused or changes nothing leaves the world as it was, and redo right after undo restores it.
  */
 
 const TYPES: readonly BlockType[] = [
@@ -53,19 +61,14 @@ function generator(seed: number): (n: number) => number {
   };
 }
 
-function hasPistons(sim: Simulation): boolean {
-  let found = false;
-  sim.blocks.forEach((_x, _y, block) => {
-    if (block.type === 'piston' || block.type === 'piston_head') found = true;
-  });
-  return found;
-}
-
-/** Copies follow their source; pistons may move blocks inside a copy, so they are left out. */
+/**
+ * Copies follow their source. Pistons may move blocks inside a copy, so modules whose source
+ * holds one are left out; borders stop pistons, so no other copy can be pushed into.
+ */
 function expectCopiesFollow(sim: Simulation): void {
   const world = sim.blocks;
-  if (hasPistons(sim)) return;
   for (const source of world.modules) {
+    if (holdsPiston(world, source)) continue;
     for (const placement of placementsOf(world, source.id)) {
       for (let dy = 0; dy < source.height; dy++) {
         for (let dx = 0; dx < source.width; dx++) {
@@ -104,9 +107,25 @@ function leverInCopy(sim: Simulation, next: (n: number) => number): [number, num
   return inputs[next(inputs.length)];
 }
 
+/** Every module is named by the label in its corner, and no two share a name. */
+function expectNamed(sim: Simulation): void {
+  const names: string[] = [];
+  for (const source of sim.blocks.modules) {
+    const name = moduleName(sim.blocks, source.id);
+    expect(name, `module ${source.id}`).toBeDefined();
+    if (name === undefined) continue;
+    expect(
+      names.some((other) => sameName(other, name)),
+      name,
+    ).toBe(false);
+    names.push(name);
+  }
+}
+
 function expectConsistent(sim: Simulation): void {
   expect(findBrokenPistons(sim.blocks)).toEqual([]);
   expectCopiesFollow(sim);
+  expectNamed(sim);
   const text = serializeWorld(sim.blocks, 'Property');
   const loaded = parseWorld(text).world;
   expect(serializeWorld(loaded, 'Property')).toBe(text);
@@ -156,7 +175,9 @@ function randomCommand(
   const cell = (): number => next(size);
   const rect = (): Rect => ({ x: cell(), y: cell(), width: 1 + next(5), height: 1 + next(5) });
   const rotation = (): Rotation => next(4) as Rotation;
-  switch (next(10)) {
+  const modules = [...sim.blocks.modules];
+  const module = modules[next(modules.length)];
+  switch (next(12)) {
     case 0:
     case 1:
     case 2: {
@@ -173,8 +194,6 @@ function randomCommand(
     case 5:
       return { kind: 'makeModule', area: rect(), name: `M${next(9)}` };
     case 6: {
-      const modules = [...sim.blocks.modules];
-      const module = modules[next(modules.length)];
       const fragment = module && moduleFragment(sim.blocks, module.id);
       return (
         fragment && {
@@ -196,6 +215,12 @@ function randomCommand(
       );
     case 8:
       return { kind: 'moveArea', area: rect(), toX: cell(), toY: cell(), rotation: rotation() };
+    case 9:
+      return module && { kind: 'dissolveModule', module: module.id };
+    case 10:
+      return (
+        module && { kind: 'describeModule', module: module.id, text: next(2) ? `D${next(5)}` : '' }
+      );
     default:
       return { kind: 'removeArea', area: rect() };
   }
@@ -234,8 +259,10 @@ describe('modules under random edits', () => {
           const command = randomCommand(sim, next, clipboard);
           if (!command) continue;
           const refused = sim.check(command) !== undefined;
+          const before = serializeWorld(sim.blocks, 'Property');
           const applied = history.execute(command);
           if (refused) expect(applied).toBe(false);
+          if (!applied) expect(serializeWorld(sim.blocks, 'Property')).toBe(before);
         }
         expectConsistent(sim);
       }
