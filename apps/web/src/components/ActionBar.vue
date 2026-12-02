@@ -95,6 +95,7 @@ function run(action: Action): void {
         type="button"
         class="action"
         :class="{ apart: action.apart, unavailable: unavailable(action) }"
+        :aria-disabled="unavailable(action)"
         :title="action.tip"
         @click="run(action)"
       >
