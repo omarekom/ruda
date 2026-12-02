@@ -340,7 +340,10 @@ function toggleDebug(): void {
   color: #8f8;
   font-size: 30px;
   text-shadow: 2px 2px #000;
-  white-space: nowrap;
+  /* One line where it fits; a long message on a narrow screen wraps instead of running off. */
+  width: max-content;
+  max-width: calc(100% - 48px);
+  text-align: center;
 }
 
 .toast.warning {
