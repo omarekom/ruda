@@ -196,7 +196,12 @@ function drawPreview(canvas: HTMLCanvasElement, module: number): void {
   if (!fragment) return;
   const world = new World();
   for (const [x, y, block] of fragment.blocks) world.set(x, y, block);
-  drawWorldPreview(canvas, world, props.skin);
+  drawWorldPreview(canvas, world, props.skin, {
+    x: 0,
+    y: 0,
+    width: fragment.width,
+    height: fragment.height,
+  });
 }
 
 watch(selectedId, async (module) => {
@@ -284,7 +289,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
         <p>{{ t('modules.empty') }}</p>
         <p class="hint">{{ t('modules.how') }}</p>
       </div>
-      <div v-else class="body">
+      <div v-else class="body blocky-scroll">
         <ul class="grid blocky-scroll">
           <li v-for="module in modules" :key="module.id">
             <button
@@ -305,7 +310,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
           </li>
         </ul>
 
-        <div v-if="selected" class="detail">
+        <div v-if="selected" class="detail blocky-scroll">
           <canvas ref="detailPreview" class="large" />
           <template v-if="nameDraft !== undefined">
             <input
@@ -400,6 +405,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 }
 
 .panel {
+  /* Room beside a scrolling column for the name's frame, which reaches out into the margin. */
+  --title-room: calc(3px + 8px);
+
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   box-sizing: border-box;
@@ -424,6 +432,8 @@ h1 {
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 20px;
   min-height: 0;
+  /* Its columns scroll on their own; only a single column scrolls as a whole (see below). */
+  overflow: visible;
 }
 
 .grid {
@@ -485,11 +495,20 @@ h1 {
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  /* Scrolls on a short screen once the preview and the description give way no further. */
+  overflow: hidden auto;
+  margin-inline: calc(-1 * var(--title-room));
+  padding-inline: var(--title-room);
 }
 
-/* Only the description gives way when the panel is short. */
+/* Only the preview and the description give way when the panel is short. */
 .detail > * {
   flex-shrink: 0;
+}
+
+.detail > .large {
+  flex-shrink: 1;
+  min-height: 80px;
 }
 
 .detail > .description {
@@ -653,9 +672,24 @@ footer .done {
   font-size: 18px;
 }
 
+/* One column on a narrow screen: the list and the chosen module scroll together. */
 @media (max-width: 760px) {
   .body {
     grid-template-columns: 1fr;
+    overflow: hidden auto;
+    margin-inline: calc(-1 * var(--title-room));
+    padding-inline: var(--title-room);
+  }
+
+  .grid,
+  .detail {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .detail > .large,
+  .detail > .description {
+    flex-shrink: 0;
   }
 }
 </style>
