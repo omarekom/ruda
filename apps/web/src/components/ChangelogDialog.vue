@@ -56,25 +56,34 @@ const SPEAKER: PixelArtImage = {
   ],
 };
 
-/** A chip with its pins and a wire loop inside, for the modules of 1.3. */
+/** A chip with shaded pins and a glowing core inside a wire loop, for the modules of 1.3. */
 const CHIP: PixelArtImage = {
-  palette: { '#': '#1a1a1a', l: '#bcbcbc', m: '#5c5c5c', d: '#2e2e2e', r: '#c62828' },
+  palette: {
+    '#': '#1a1a1a',
+    l: '#bcbcbc',
+    p: '#8c8c8c',
+    M: '#7a7a7a',
+    n: '#3e3e3e',
+    d: '#2e2e2e',
+    r: '#c62828',
+    R: '#ff5a4a',
+  },
   rows: [
     '................',
-    '....l.l..l.l....',
-    '....l.l..l.l....',
+    '.....l.ll.l.....',
+    '.....l.ll.l.....',
     '...##########...',
-    '...#mmmmmmmm#...',
-    '.ll#mrrrrrrm#ll.',
-    '...#mrddddrm#...',
-    '.ll#mrddddrm#ll.',
-    '.ll#mrddddrm#ll.',
-    '...#mrddddrm#...',
-    '.ll#mrrrrrrm#ll.',
-    '...#mmmmmmmm#...',
+    '...#MMMMMMMM#...',
+    '.ll#Mrrrrrrn#lp.',
+    '...#Mrddddrn#...',
+    '.ll#MrdRRdrn#lp.',
+    '.ll#MrdRRdrn#lp.',
+    '...#Mrddddrn#...',
+    '.ll#Mrrrrrrn#lp.',
+    '...#Mnnnnnnn#...',
     '...##########...',
-    '....l.l..l.l....',
-    '....l.l..l.l....',
+    '.....l.ll.l.....',
+    '.....p.pp.p.....',
     '................',
   ],
 };
