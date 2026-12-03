@@ -2,7 +2,7 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
-## Unreleased – Modular update
+## 1.3 – Modular update (2026-12-03)
 
 - Selecting with Shift + drag, with no mode to switch: drag the selection to move it, drag its edges to resize it, and copy, cut, paste, rotate or delete it with Ctrl+C, Ctrl+X, Ctrl+V, `R` and Delete. While something is selected or in hand, the hotbar slides away and an action bar shows what can be done, with its keys. Pasted areas follow the cursor as a ghost, red where they don't fit. The clipboard works across worlds.
 - Modules: make a named module from a selection (`M`); its name is the label in its top left cell, and no two modules share one. `E` opens the modules panel to rename modules, write their descriptions, show where they are used and take them in hand; a module in hand places copy after copy. Copies are locked except their levers and buttons, and every change to the source happens in all of them at once. Modules can be nested, never inside themselves; one that is used can't be deleted. The modules panel shows a module's template or all its copies, and dissolves unused modules back into plain blocks. Double-clicking a copy jumps to its template.
@@ -10,6 +10,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 - Undo and redo (Z, Shift+Z) work outside debug mode too. Undoing an area edit selects what it left; one the world has changed since is dropped with a warning instead of quietly undoing an earlier edit.
 - Debug mode shows the selection and the module under the cursor. Its minimap is gone: zooming out shows more.
 - File format version 3 (adds modules and instances). Older files still open.
+- The start screen says "Now with modules!".
 
 ## 1.2 – Sound update (2026-11-29)
 

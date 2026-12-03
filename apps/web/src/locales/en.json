@@ -21,11 +21,17 @@
     "title": "Changelog",
     "named": "{version} – {name}",
     "names": {
+      "v1_3": "Modular update",
       "v1_2": "Sound update",
       "v1_1": "Text update"
     },
     "done": "Done",
     "versions": {
+      "v1_3": [
+        "Selection: Shift + drag to select, then move, copy, paste, rotate or delete it.",
+        "Modules: make a module from a selection (M) and place copies that follow every change to it. E opens the modules panel.",
+        "Undo and redo (Z, Shift+Z) everywhere, not only in debug mode."
+      ],
       "v1_2": [
         "Sounds: blocks, levers, buttons, pistons and torches click, knock and slide. Only what you see is heard.",
         "Mute in the top right corner, volume in the pause menu."
@@ -43,7 +49,7 @@
     }
   },
   "start": {
-    "tagline": "Now with sound!",
+    "tagline": "Now with modules!",
     "play": "Play",
     "worlds": "Worlds…"
   },

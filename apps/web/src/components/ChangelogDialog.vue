@@ -56,6 +56,29 @@ const SPEAKER: PixelArtImage = {
   ],
 };
 
+/** A chip with its pins and a wire loop inside, for the modules of 1.3. */
+const CHIP: PixelArtImage = {
+  palette: { '#': '#1a1a1a', l: '#bcbcbc', m: '#5c5c5c', d: '#2e2e2e', r: '#c62828' },
+  rows: [
+    '................',
+    '....l.l..l.l....',
+    '....l.l..l.l....',
+    '...##########...',
+    '...#mmmmmmmm#...',
+    '.ll#mrrrrrrm#ll.',
+    '...#mrddddrm#...',
+    '.ll#mrddddrm#ll.',
+    '.ll#mrddddrm#ll.',
+    '...#mrddddrm#...',
+    '.ll#mrrrrrrm#ll.',
+    '...#mmmmmmmm#...',
+    '...##########...',
+    '....l.l..l.l....',
+    '....l.l..l.l....',
+    '................',
+  ],
+};
+
 const ICON_SIZE = 64;
 
 /** Every minor version gets an icon for its main feature; 1.0 shows the power block. */
@@ -63,6 +86,7 @@ const VERSION_ICONS: Readonly<Record<string, VersionIcon>> = {
   v1_0: { block: createBlock('power_block') },
   v1_1: { art: SPEECH_BUBBLE },
   v1_2: { art: SPEAKER },
+  v1_3: { art: CHIP },
 };
 
 const emit = defineEmits<{ done: [] }>();
