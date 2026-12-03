@@ -125,28 +125,30 @@ function onCancel(event: Event): void {
 <template>
   <dialog
     ref="dialog"
-    class="changelog blocky-scroll"
+    class="changelog"
     :aria-label="t('changelog.title')"
     @cancel="onCancel"
     @keydown.stop
   >
     <h1>{{ t('changelog.title') }}</h1>
-    <section v-for="version in versions" :key="version.key">
-      <template v-if="version.icon">
-        <BlockIcon
-          v-if="'block' in version.icon"
-          class="version-icon"
-          :block="version.icon.block"
-          :skin="workshopSkin"
-          :size="ICON_SIZE"
-        />
-        <PixelArt v-else class="version-icon" :image="version.icon.art" :size="ICON_SIZE" />
-      </template>
-      <h2>{{ version.heading }}</h2>
-      <ul>
-        <li v-for="change in changes(version.key)" :key="change">{{ change }}</li>
-      </ul>
-    </section>
+    <div class="versions blocky-scroll">
+      <section v-for="version in versions" :key="version.key">
+        <template v-if="version.icon">
+          <BlockIcon
+            v-if="'block' in version.icon"
+            class="version-icon"
+            :block="version.icon.block"
+            :skin="workshopSkin"
+            :size="ICON_SIZE"
+          />
+          <PixelArt v-else class="version-icon" :image="version.icon.art" :size="ICON_SIZE" />
+        </template>
+        <h2>{{ version.heading }}</h2>
+        <ul>
+          <li v-for="change in changes(version.key)" :key="change">{{ change }}</li>
+        </ul>
+      </section>
+    </div>
     <button type="button" class="blocky-button" autofocus @click="emit('done')">
       {{ t('changelog.done') }}
     </button>
@@ -154,6 +156,13 @@ function onCancel(event: Event): void {
 </template>
 
 <style scoped>
+/* Only the list scrolls, so the title and Done stay in view and the focused Done button never
+   pulls the list down to its end. */
+.changelog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .changelog {
   width: min(640px, 92vw);
   max-height: 80vh;
@@ -169,6 +178,10 @@ function onCancel(event: Event): void {
 
 .changelog::backdrop {
   background: rgba(0, 0, 0, 0.6);
+}
+
+.versions {
+  min-height: 0;
 }
 
 h1 {
@@ -201,8 +214,9 @@ ul {
 }
 
 button {
-  display: block;
-  margin: 18px 0 0 auto;
+  flex: none;
+  align-self: flex-end;
+  margin: 18px 0 0;
   padding: 4px 28px;
 }
 </style>

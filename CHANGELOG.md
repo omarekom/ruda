@@ -11,6 +11,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 - Debug mode shows the selection and the module under the cursor. Its minimap is gone: zooming out shows more.
 - File format version 3 (adds modules and instances). Older files still open.
 - The start screen says "Now with modules!".
+- The in-game changelog opens at the newest version, and its Done button stays in view below the list.
 
 ## 1.2 – Sound update (2026-11-29)
 
