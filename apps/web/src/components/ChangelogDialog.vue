@@ -180,8 +180,10 @@ function onCancel(event: Event): void {
   background: rgba(0, 0, 0, 0.6);
 }
 
+/* Keeps the icons off the scrollbar. */
 .versions {
   min-height: 0;
+  padding-right: 8px;
 }
 
 h1 {
