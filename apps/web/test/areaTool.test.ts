@@ -15,6 +15,7 @@ function toolFor(
   simulation: Simulation,
   refuse: (refusal: Refusal) => void = () => undefined,
   nameModule: (area: Rect) => void = () => undefined,
+  touch = false,
 ): AreaTool {
   return new AreaTool({
     world: simulation.blocks,
@@ -28,6 +29,7 @@ function toolFor(
     cellSize: () => 32,
     viewCenter: () => [0, 0],
     shiftHeld: () => false,
+    touch: () => touch,
   });
 }
 
@@ -151,6 +153,24 @@ describe('AreaTool', () => {
     expect(tool.selection).toBeUndefined();
     tool.cancel();
     expect(tool.pasting).toBe(false);
+  });
+
+  it('places a module once by touch, where it waits in the view, and selects the copy', () => {
+    const simulation = new Simulation();
+    simulation.execute({ kind: 'place', x: 3, y: 0, block: createBlock('stone') });
+    simulation.execute({
+      kind: 'makeModule',
+      area: { x: 3, y: 0, width: 1, height: 1 },
+      name: 'M1',
+    });
+    const tool = toolFor(simulation, undefined, undefined, true);
+    tool.startModule(1);
+    // A point elsewhere does not matter: it waits in the middle of the view, at (0, 0).
+    tool.hover([5.5, 5.5]);
+    tool.run('place');
+    expect([...simulation.blocks.instances]).toHaveLength(1);
+    expect(tool.pasting).toBe(false);
+    expect(tool.selection).toEqual({ x: 0, y: 0, width: 1, height: 1 });
   });
 
   it('leaves the clipboard alone when cutting is refused', () => {

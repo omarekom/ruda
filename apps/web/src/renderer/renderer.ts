@@ -99,6 +99,11 @@ export interface AreaOverlay {
         readonly shownY: number;
         readonly fragment: Fragment;
         readonly fits: boolean;
+        /**
+         * Held still in the middle of the view until it is placed with a button (touch), so its
+         * frame turns green where it fits, as a go-ahead.
+         */
+        readonly waiting: boolean;
         /** The area a moved fragment comes from, which it leaves empty. */
         readonly leaves: Rect | undefined;
       }
@@ -280,7 +285,7 @@ export class Renderer {
   /** A fragment drawn see-through where it would land; red where it does not fit. */
   private drawFragmentGhost(world: ReadonlyWorld, ghost: NonNullable<AreaOverlay['ghost']>): void {
     const { g, camera } = this;
-    const { x, y, shownX, shownY, fragment, fits, leaves } = ghost;
+    const { x, y, shownX, shownY, fragment, fits, waiting, leaves } = ghost;
     // Wires in the ghost attach to each other and to the blocks around where it lands, but not
     // to the blocks it is being moved away from.
     const cells = fragmentCells(fragment);
@@ -297,7 +302,7 @@ export class Renderer {
     g.globalAlpha = 1;
     const rect = { x: shownX, y: shownY, width: fragment.width, height: fragment.height };
     if (!fits) drawBlockedGhost(g, camera, rect);
-    drawGhostFrame(g, camera, rect, fits);
+    drawGhostFrame(g, camera, rect, fits, waiting);
   }
 
   /** The cell of the label shown at a screen point (CSS px), if any. */
@@ -503,7 +508,7 @@ function areaKey({ area, blinking }: Overlay): string {
     ? `${JSON.stringify(selection.shown)},${JSON.stringify(selection.handle)},${selection.glow},${selection.rect.width},${selection.rect.height},${antsPhase()}`
     : '';
   const shadow = ghost
-    ? `${ghost.shownX},${ghost.shownY},${ghost.fits},${fragmentId(ghost.fragment)}`
+    ? `${ghost.shownX},${ghost.shownY},${ghost.fits},${ghost.waiting},${fragmentId(ghost.fragment)}`
     : '';
   return `${rect}|${selection?.hot ?? ''}|${shadow}|${JSON.stringify(hover)}|${blinking ?? ''}`;
 }

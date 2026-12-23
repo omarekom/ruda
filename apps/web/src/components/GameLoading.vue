@@ -42,6 +42,7 @@ onBeforeUnmount(() => clearInterval(timer));
   align-items: center;
   justify-content: center;
   gap: 18px;
+  padding: var(--safe-padding);
   background: #16171b;
   color: #fff;
   font: 28px var(--font-retro);

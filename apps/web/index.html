@@ -2,7 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- No page zoom: the world zooms itself, and iOS would zoom in to a small text field. The page
+         reaches under a phone's notch and bars (viewport-fit=cover); its CSS keeps clear of them. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover"
+    />
     <title>Ruda</title>
     <meta
       name="description"
@@ -10,6 +15,11 @@
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Added to a phone's home screen, Ruda opens on the whole screen, as an app. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1d1f24" />
+    <meta name="apple-mobile-web-app-title" content="Ruda" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Ruda" />
     <meta

@@ -3,14 +3,22 @@ import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import { useI18n } from 'vue-i18n';
 import {
   actionBarShown,
+  hotbarIcon,
   selectedType,
   type AreaCommandName,
   type HotbarSpan,
   type HotbarState,
 } from '../game/hotbar';
+import { fullscreen, installed } from '../fullscreen';
 import { noticeShownMs, type Notice } from '../game/notice';
+import { drawerDrag } from '../input/drawerDrag';
 import { focusHoveredButton, isArrowKey, moveFocus } from '../input/focusNavigation';
+import { phoneUi, sideUi, touchUi } from '../input/touchUi';
+import { readPreferences, writePreference } from '../preferences';
+import type { Insets } from '../renderer/camera';
+import { workshopSkin } from '../renderer/skins/workshop';
 import ActionBar from './ActionBar.vue';
+import BlockIcon from './BlockIcon.vue';
 import GameControls from './GameControls.vue';
 import GameHotbar from './GameHotbar.vue';
 import PixelIcon from './PixelIcon.vue';
@@ -33,14 +41,25 @@ const emit = defineEmits<{
   menu: [open: boolean];
   /** A block slot of the hotbar was clicked. */
   slot: [index: number];
+  /** The hotbar's Select slot (touch only) was tapped. */
+  selectArea: [];
   command: [command: AreaCommandName];
   /** The action bar's Deselect or Let go was clicked. */
   cancel: [];
   modules: [];
   debug: [];
   start: [];
+  /** The buttons that stand in for keys on touch screens. */
+  labelTool: [];
+  undo: [];
+  redo: [];
+  save: [];
+  fitAll: [];
+  fullscreen: [];
   /** Where the hotbar lies over the canvas, whenever it changes. */
   hotbarSpan: [span: HotbarSpan];
+  /** How much of each edge of the canvas the interface covers, whenever it changes. */
+  covered: [insets: Insets];
 }>();
 const { t } = useI18n();
 
@@ -55,21 +74,107 @@ const toastShown = ref(false);
 let nameTimer: ReturnType<typeof setTimeout> | undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 const menu = useTemplateRef<HTMLElement>('menu');
+const hud = useTemplateRef<HTMLElement>('hud');
+const corner = useTemplateRef<HTMLElement>('corner');
 /** Holds the hotbar and the action bar in its place, and stays put while they slide. */
 const dock = useTemplateRef<HTMLElement>('dock');
-let hotbarObserver: ResizeObserver | undefined;
+let layoutObserver: ResizeObserver | undefined;
+const hotbarBar = useTemplateRef<{ $el: HTMLElement }>('hotbarBar');
+const actionBar = useTemplateRef<{ $el: HTMLElement }>('actionBar');
+/**
+ * How far the bar in view reaches from the screen's edge (CSS px): its height, or its width on
+ * a phone on its side. The drawer's ear sits on it, and closing slides it this far.
+ */
+const barSize = ref(0);
+let barObserver: ResizeObserver | undefined;
 
-function reportHotbarSpan(): void {
-  const element = dock.value;
-  if (!element) return;
-  const { left, right, top } = element.getBoundingClientRect();
-  const origin = element.offsetParent?.getBoundingClientRect();
+function measureBar(): void {
+  const bar = (actionBarShown(props.hotbar) ? actionBar.value : hotbarBar.value)?.$el;
+  barSize.value = (sideUi.value ? bar?.offsetWidth : bar?.offsetHeight) ?? 0;
+}
+
+/**
+ * On a phone the corner's buttons are a strip along the top edge (the right one on its side),
+ * which stays until the player folds it away (it holds undo and redo, which are often pressed a
+ * few times in a row). Whether it is folded is remembered.
+ */
+const toolsHidden = ref(readPreferences().toolsHidden);
+
+function setToolsHidden(hidden: boolean): void {
+  toolsHidden.value = hidden;
+  writePreference('toolsHidden', hidden);
+}
+
+/**
+ * The strip is folded by tapping its ear; for those who reach for it, it can also be dragged
+ * like the hotbar's drawer. How far from open it is while a finger drags it:
+ */
+const stripDragOffset = ref<number>();
+const stripDrag = drawerDrag({
+  edge: () => (sideUi.value ? 'right' : 'top'),
+  travel: () => (sideUi.value ? corner.value?.offsetWidth : corner.value?.offsetHeight) ?? 0,
+  isOpen: () => !toolsHidden.value,
+  onDrag: (offset) => (stripDragOffset.value = offset),
+  onRelease: (open) => {
+    stripDragOffset.value = undefined;
+    setToolsHidden(!open);
+  },
+});
+
+function onStripDown(event: PointerEvent): void {
+  if (phoneUi.value) stripDrag.down(event);
+}
+
+/**
+ * On a phone the hotbar is a drawer along the bottom edge (the left one on its side), which a
+ * finger can grab and slide out of the way and back.
+ */
+const drawerOpen = ref(true);
+/** How far from open the drawer is while a finger drags it. */
+const dragOffset = ref<number>();
+const drag = drawerDrag({
+  edge: () => (sideUi.value ? 'left' : 'bottom'),
+  travel: () => barSize.value,
+  isOpen: () => drawerOpen.value,
+  onDrag: (offset) => (dragOffset.value = offset),
+  onRelease: (open) => {
+    dragOffset.value = undefined;
+    drawerOpen.value = open;
+  },
+});
+
+function onDrawerDown(event: PointerEvent): void {
+  if (phoneUi.value) drag.down(event);
+}
+
+/** Tells the game where the interface lies over the world. */
+function reportLayout(): void {
+  const view = hud.value?.getBoundingClientRect();
+  const bar = dock.value?.getBoundingClientRect();
+  if (!view || !bar) return;
   emit('hotbarSpan', {
-    left: left - (origin?.left ?? 0),
-    right: right - (origin?.left ?? 0),
-    top: top - (origin?.top ?? 0),
+    left: bar.left - view.left,
+    right: bar.right - view.left,
+    top: bar.top - view.top,
+  });
+  const strip = phoneUi.value && !toolsHidden.value ? corner.value : undefined;
+  // On a phone the drawer holds whichever bar is in view; the dock's own box is the hotbar's.
+  const drawer = phoneUi.value && drawerOpen.value ? barSize.value : 0;
+  emit('covered', {
+    top: strip && !sideUi.value ? strip.offsetHeight : 0,
+    right: strip && sideUi.value ? strip.offsetWidth : 0,
+    bottom: sideUi.value ? 0 : phoneUi.value ? drawer : Math.max(0, view.bottom - bar.top),
+    left: sideUi.value ? drawer : 0,
   });
 }
+
+watch([barSize, drawerOpen], reportLayout);
+
+watch([toolsHidden, sideUi, phoneUi], async () => {
+  await nextTick();
+  measureBar();
+  reportLayout();
+});
 
 function menuButtons(): HTMLElement[] {
   return [...(menu.value?.querySelectorAll<HTMLElement>('button, [role="slider"]') ?? [])];
@@ -136,14 +241,19 @@ function onKeyDown(event: KeyboardEvent): void {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown);
-  hotbarObserver = new ResizeObserver(reportHotbarSpan);
-  if (dock.value) hotbarObserver.observe(dock.value);
-  window.addEventListener('resize', reportHotbarSpan);
+  layoutObserver = new ResizeObserver(reportLayout);
+  for (const element of [dock.value, corner.value]) if (element) layoutObserver.observe(element);
+  barObserver = new ResizeObserver(measureBar);
+  for (const bar of [hotbarBar.value, actionBar.value]) if (bar) barObserver.observe(bar.$el);
+  window.addEventListener('resize', reportLayout);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown);
-  window.removeEventListener('resize', reportHotbarSpan);
-  hotbarObserver?.disconnect();
+  window.removeEventListener('resize', reportLayout);
+  drag.stop();
+  stripDrag.stop();
+  layoutObserver?.disconnect();
+  barObserver?.disconnect();
   clearTimeout(nameTimer);
   clearTimeout(toastTimer);
 });
@@ -152,11 +262,72 @@ function toggleDebug(): void {
   open(undefined);
   emit('debug');
 }
+
+function fitAll(): void {
+  open(undefined);
+  emit('fitAll');
+}
+
+// The action bar is needed to go on with a selection or a paste, so it is never left hidden.
+watch(
+  () => actionBarShown(props.hotbar),
+  (shown) => {
+    if (shown) drawerOpen.value = true;
+    measureBar();
+  },
+);
 </script>
 
 <template>
-  <div class="hud">
-    <div class="corner">
+  <div
+    ref="hud"
+    class="hud"
+    :class="{
+      side: sideUi,
+      'tools-hidden': phoneUi && toolsHidden,
+      'strip-dragged': stripDragOffset !== undefined,
+    }"
+    :style="{ '--strip-drag': `${stripDragOffset ?? 0}px` }"
+  >
+    <!-- On a phone everything here is a strip along the top edge (the right one on its side),
+         folded away and back by the ear hanging from its middle. -->
+    <div
+      ref="corner"
+      class="corner"
+      :class="{ strip: phoneUi, closed: phoneUi && toolsHidden }"
+      :inert="phoneUi && toolsHidden"
+      @pointerdown="onStripDown"
+      @click.capture="stripDrag.click"
+      @transitionend.self="reportLayout"
+    >
+      <template v-if="touchUi">
+        <button
+          type="button"
+          class="blocky-button icon-button"
+          :aria-label="t('game.history.undo')"
+          @click="emit('undo')"
+        >
+          <PixelIcon name="undo" />
+        </button>
+        <button
+          type="button"
+          class="blocky-button icon-button history-end"
+          :aria-label="t('game.history.redo')"
+          @click="emit('redo')"
+        >
+          <PixelIcon name="redo" />
+        </button>
+        <button
+          type="button"
+          class="blocky-button icon-button"
+          :class="{ pressed: hotbar.labelArmed }"
+          :aria-label="t('game.label.tool')"
+          :aria-pressed="hotbar.labelArmed"
+          @click="emit('labelTool')"
+        >
+          <PixelIcon name="label" />
+        </button>
+      </template>
       <button
         type="button"
         class="blocky-button icon-button"
@@ -178,31 +349,95 @@ function toggleDebug(): void {
         <PixelIcon name="menu" />
       </button>
     </div>
+    <button
+      v-if="phoneUi"
+      type="button"
+      class="top-ear blocky-panel"
+      :class="{ closed: toolsHidden }"
+      :aria-label="t(toolsHidden ? 'game.tools.show' : 'game.tools.hide')"
+      :aria-expanded="!toolsHidden"
+      @pointerdown="onStripDown"
+      @click.capture="stripDrag.click"
+      @click="setToolsHidden(!toolsHidden)"
+    >
+      <PixelIcon class="toggle-icon" name="more" />
+    </button>
 
     <!-- Keyed by time, so the same message pressed again pops once more instead of just staying. -->
     <p
       :key="toast?.at"
       class="toast"
-      :class="{ shown: toastShown, warning: toast?.warning }"
+      :class="{
+        shown: toastShown,
+        warning: toast?.warning,
+        low: phoneUi && !sideUi && !toolsHidden,
+      }"
       role="status"
     >
       {{ toast?.text }}
     </p>
-    <p class="block-name" :class="{ shown: showName && !actionBarShown(hotbar) }">
+    <p
+      class="block-name"
+      :class="{
+        shown: showName && !actionBarShown(hotbar),
+        phone: phoneUi,
+        low: phoneUi && !sideUi && !drawerOpen,
+      }"
+    >
       {{ nameText }}
     </p>
     <!-- While an area is selected or something is in hand, the hotbar slides down out of view
          and the action bar, with only what can be done now, settles in its place from above. -->
-    <div ref="dock" class="dock">
+    <div
+      ref="dock"
+      class="dock"
+      :class="{
+        drawer: phoneUi,
+        closed: phoneUi && !drawerOpen,
+        dragged: dragOffset !== undefined,
+      }"
+      :style="{
+        '--bar-size': `${barSize}px`,
+        '--drawer-offset': `${dragOffset ?? (drawerOpen ? 0 : barSize)}px`,
+      }"
+      @pointerdown="onDrawerDown"
+      @click.capture="drag.click"
+      @transitionend.self="reportLayout"
+    >
+      <button
+        v-if="phoneUi"
+        type="button"
+        class="ear blocky-panel"
+        :aria-label="t(drawerOpen ? 'hotbar.hide' : 'hotbar.show')"
+        :aria-expanded="drawerOpen"
+        @click="drawerOpen = !drawerOpen"
+      >
+        <span class="grip" />
+        <!-- What is in hand slides out of the ear as the drawer closes, and back in. -->
+        <span class="held">
+          <span class="held-inner">
+            <PixelIcon v-if="actionBarShown(hotbar)" class="ear-icon" name="select" />
+            <BlockIcon
+              v-else
+              :block="hotbarIcon(selectedType(hotbar), hotbar.facing)"
+              :skin="workshopSkin"
+              :size="26"
+            />
+          </span>
+        </span>
+      </button>
       <GameHotbar
+        ref="hotbarBar"
         class="docked"
         :class="{ away: actionBarShown(hotbar) }"
         :state="hotbar"
         :inert="actionBarShown(hotbar)"
         :aria-hidden="actionBarShown(hotbar)"
         @select="(index) => emit('slot', index)"
+        @select-area="emit('selectArea')"
       />
       <ActionBar
+        ref="actionBar"
         class="docked action-bar"
         :class="{ away: !actionBarShown(hotbar) }"
         :state="hotbar"
@@ -225,15 +460,34 @@ function toggleDebug(): void {
         <button type="button" class="blocky-button" @click="open(undefined)">
           {{ t('game.menu.resume') }}
         </button>
-        <div class="row">
+        <!-- Debug mode is not made for touch screens yet, so they offer the full screen there
+             instead: a mouse and a keyboard have the browser's own (F11). -->
+        <div class="row" :class="{ single: touchUi && installed }">
           <button type="button" class="blocky-button" @click="open('controls')">
             {{ t('game.menu.controls') }}
           </button>
-          <button type="button" class="blocky-button" @click="toggleDebug">
+          <button v-if="!touchUi" type="button" class="blocky-button" @click="toggleDebug">
             {{ t(debugOn ? 'game.menu.debugOff' : 'game.menu.debugOn') }}
+          </button>
+          <button
+            v-else-if="!installed"
+            type="button"
+            class="blocky-button"
+            @click="emit('fullscreen')"
+          >
+            {{ t(fullscreen ? 'game.menu.fullscreenOff' : 'game.menu.fullscreenOn') }}
           </button>
         </div>
         <VolumeSlider />
+        <!-- Touch screens have no Ctrl+S or Shift+F, so the menu offers them. -->
+        <div v-if="touchUi" class="row">
+          <button type="button" class="blocky-button" @click="emit('save')">
+            {{ t('game.menu.save') }}
+          </button>
+          <button type="button" class="blocky-button" @click="fitAll">
+            {{ t('game.menu.fitAll') }}
+          </button>
+        </div>
         <button type="button" class="blocky-button" @click="emit('start')">
           {{ t('game.menu.startScreen') }}
         </button>
@@ -246,10 +500,31 @@ function toggleDebug(): void {
 
 <style scoped>
 .hud {
+  /* How the drawers slide: the hotbar's and, on a phone, the strip of buttons. */
+  --strip-motion: 0.38s cubic-bezier(0.45, 0, 0.15, 1);
+  /* The phone's strip of buttons: a button with padding on both sides, and a border. */
+  --strip-depth: calc(46px + 2 * 8px + 3px);
+  --top-strip-height: calc(var(--strip-depth) + var(--safe-top));
+  --side-strip-width: calc(var(--strip-depth) + var(--safe-right));
+  /* How far the strip has slid out of view: all the way once folded, or under a finger. */
+  --strip-offset: 0px;
+
   position: absolute;
   inset: 0;
   pointer-events: none;
   font-family: var(--font-retro);
+}
+
+.hud.tools-hidden {
+  --strip-offset: var(--top-strip-height);
+}
+
+.hud.side.tools-hidden {
+  --strip-offset: var(--side-strip-width);
+}
+
+.hud.strip-dragged {
+  --strip-offset: var(--strip-drag);
 }
 
 .hud > * {
@@ -258,19 +533,150 @@ function toggleDebug(): void {
 
 .corner {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
   display: flex;
   gap: 8px;
 }
 
-.dock {
-  /* More than the hotbar's height and its distance from the screen's edge. */
-  --strip-shift: 88px;
-  --strip-motion: 0.38s cubic-bezier(0.45, 0, 0.15, 1);
+/*
+ * On a phone, a strip along the top edge, a twin of the hotbar drawer: it slides up out of view
+ * but for its ear. The buttons share the width; they only narrow on the narrowest screens, so
+ * the strip keeps its height. It reaches under the notch and the status bar, its buttons clear
+ * of them.
+ */
+.corner.strip {
+  top: 0;
+  right: 0;
+  left: 0;
+  justify-content: space-between;
+  gap: 4px;
+  padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) 8px
+    calc(8px + var(--safe-left));
+  border-bottom: 3px solid #000;
+  background: rgba(20, 20, 24, 0.85);
+  box-shadow: inset 0 -2px 0 #555;
+  touch-action: none;
+  translate: 0 calc(-1 * var(--strip-offset));
+  transition: translate var(--strip-motion);
+}
+
+.corner.strip > * {
+  flex: 0 1 46px;
+  min-width: 0;
+}
+
+/* On its side, the strip stands along the right edge and slides out to the right. */
+.side .corner.strip {
+  top: 0;
+  bottom: 0;
+  left: auto;
+  flex-direction: column;
+  padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom))
+    8px;
+  border-bottom: none;
+  border-left: 3px solid #000;
+  box-shadow: inset 2px 0 0 #555;
+  translate: var(--strip-offset) 0;
+}
+
+.side .corner.strip > * {
+  min-height: 0;
+}
+
+.strip .history-end {
+  margin: 0;
+}
+
+/*
+ * Hangs from the middle of the strip, as the hotbar's ear does, and moves with the strip. As the
+ * strip slides past the notch, the ear grows on the screen's side, so that folded it fills the
+ * notch's band and its arrow is clear below it.
+ */
+.top-ear {
+  /* How far the strip has slid past the notch. */
+  --ear-growth: max(0px, var(--strip-offset) - var(--strip-depth) + 3px);
 
   position: absolute;
-  bottom: 14px;
+  top: calc(var(--top-strip-height) - 3px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  padding: calc(11px + var(--ear-growth)) 0 8px;
+  border-top: none;
+  border-radius: 0;
+  color: #ddd;
+  font-size: 22px;
+  touch-action: none;
+  translate: -50% calc(-1 * var(--strip-offset));
+  cursor: pointer;
+  transition:
+    translate var(--strip-motion),
+    padding var(--strip-motion);
+}
+
+.side .top-ear {
+  top: 50%;
+  right: calc(var(--side-strip-width) - 3px);
+  left: auto;
+  width: auto;
+  height: 64px;
+  padding: 0 calc(11px + var(--ear-growth)) 0 8px;
+  border-top: 3px solid #000;
+  border-right: none;
+  translate: var(--strip-offset) -50%;
+}
+
+/* Under a finger they follow the finger, with no delay. */
+.strip-dragged .corner.strip,
+.strip-dragged .top-ear {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corner.strip,
+  .top-ear {
+    transition: none;
+  }
+}
+
+/* The ear's arrow points the way the strip comes out, and back once it is out. */
+.toggle-icon {
+  transition: rotate 0.2s;
+}
+
+.top-ear:not(.closed) .toggle-icon {
+  rotate: 180deg;
+}
+
+.side .top-ear.closed .toggle-icon {
+  rotate: 90deg;
+}
+
+.side .top-ear:not(.closed) .toggle-icon {
+  rotate: -90deg;
+}
+
+/* A tool that is on: pressed in and lit, as debug mode's chosen speed. */
+.blocky-button.pressed {
+  background: #7b85c6;
+  box-shadow:
+    inset 3px 3px 0 #4a528a,
+    inset -3px -3px 0 #a9b1ee;
+}
+
+/* Undo and redo stand a little apart from the buttons that open things. */
+.history-end {
+  margin-right: 8px;
+}
+
+.dock {
+  /* More than the hotbar's height and its distance from the screen's edge. */
+  --strip-shift: calc(88px + var(--safe-bottom));
+
+  position: absolute;
+  bottom: calc(14px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
 }
@@ -312,6 +718,179 @@ function toggleDebug(): void {
   }
 }
 
+/*
+ * On a phone the strip lies on the bottom edge, as a drawer: a finger slides it down and up
+ * (or its ear is tapped), and down it is hidden but for the ear, which shows the block in hand.
+ * The bars reach down past the home indicator, their slots clear of it.
+ */
+.dock.drawer {
+  --strip-shift: calc(2 * min(56px, calc((100vw - 40px) / 6)) + 40px + var(--safe-bottom));
+
+  bottom: 0;
+  touch-action: none;
+  transform: translate(-50%, var(--drawer-offset));
+  transition: transform var(--strip-motion);
+}
+
+.drawer .docked {
+  padding-bottom: calc(4px + var(--safe-bottom));
+}
+
+/* On its side, the drawer lies on the left edge, and the bars swap sideways. */
+.side .dock.drawer {
+  --strip-shift: calc(100% + 40px + var(--safe-left));
+
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  transform: translate(calc(-1 * var(--drawer-offset)), -50%);
+}
+
+.side .drawer .docked {
+  padding-bottom: 4px;
+  padding-left: calc(4px + var(--safe-left));
+}
+
+.side .docked.away {
+  transform: translateX(calc(-1 * var(--strip-shift)));
+}
+
+.side .action-bar {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  translate: 0 -50%;
+}
+
+.side .action-bar.away {
+  transform: translateX(var(--strip-shift));
+}
+
+/* The arrowheads on the held block's frame poke out of the bar; folded, they would show. */
+.dock.closed :deep(.turn-head) {
+  visibility: hidden;
+}
+
+/* Under a finger it follows the finger, with no delay. */
+.dock.drawer.dragged,
+.dock.drawer.dragged .ear {
+  transition: none;
+}
+
+/*
+ * It rides on whichever bar is in view, which may be smaller than the hotbar. As the top strip's
+ * ear, it grows on the screen's side as the drawer slides past the home indicator, so that
+ * folded it fills the indicator's band and its grip is clear above it.
+ */
+.ear {
+  --ear-growth: max(0px, var(--drawer-offset) - var(--bar-size) + 3px + var(--safe-bottom));
+
+  position: absolute;
+  bottom: calc(var(--bar-size) - 3px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  min-width: 64px;
+  padding: 5px 10px calc(6px + var(--ear-growth));
+  border-bottom: none;
+  border-radius: 0;
+  translate: -50% 0;
+  cursor: pointer;
+  transition:
+    bottom var(--strip-motion),
+    padding var(--strip-motion);
+}
+
+.side .ear {
+  top: 50%;
+  bottom: auto;
+  --ear-growth: max(0px, var(--drawer-offset) - var(--bar-size) + 3px + var(--safe-left));
+
+  left: calc(var(--bar-size) - 3px);
+  grid-auto-flow: column;
+  align-items: center;
+  /* Its own width: the drawer it hangs on leaves it no room. */
+  width: max-content;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 6px 10px calc(5px + var(--ear-growth));
+  border-bottom: 3px solid #000;
+  border-left: none;
+  translate: 0 -50%;
+  transition:
+    left var(--strip-motion),
+    padding var(--strip-motion);
+}
+
+/* Lines across the way it slides, as on a handle to be grabbed. */
+.grip {
+  width: 28px;
+  height: 4px;
+  background: #8a8b92;
+  box-shadow: 0 2px 0 #000;
+}
+
+.side .grip {
+  width: 4px;
+  height: 28px;
+  box-shadow: 2px 0 0 #000;
+}
+
+.held {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--strip-motion),
+    grid-template-columns var(--strip-motion),
+    opacity var(--strip-motion);
+}
+
+.closed .held {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.side .held {
+  grid-template-rows: none;
+  grid-template-columns: 0fr;
+}
+
+.side .closed .held {
+  grid-template-columns: 1fr;
+}
+
+.held-inner {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* A margin, not the container's padding, so the folded ear keeps no gap beside its grip. */
+.held-inner > * {
+  margin-top: 4px;
+}
+
+.side .held-inner > * {
+  margin-top: 0;
+  margin-left: 6px;
+}
+
+.ear-icon {
+  color: #9fc4ff;
+  font-size: 26px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .held,
+  .dock.drawer,
+  .side .ear {
+    transition: none;
+  }
+}
+
 .block-name,
 .toast {
   position: absolute;
@@ -324,15 +903,29 @@ function toggleDebug(): void {
 }
 
 .block-name {
-  bottom: 86px;
+  bottom: calc(86px + var(--safe-bottom));
+  white-space: nowrap;
   color: #fff;
   font: 30px var(--font-pixel);
   text-shadow: 3px 3px #000;
 }
 
-/* On a dark plate, so it reads over any part of the world, light or dark. */
+.block-name.phone {
+  bottom: calc(2 * min(56px, calc((100vw - 40px) / 6)) + 56px + var(--safe-bottom));
+}
+
+.block-name.low {
+  bottom: calc(84px + var(--safe-bottom));
+}
+
+.side .block-name {
+  bottom: calc(20px + var(--safe-bottom));
+}
+
+/* On a dark plate, so it reads over any part of the world, light or dark. Above the menu too. */
 .toast {
-  top: 70px;
+  z-index: 1;
+  top: calc(70px + var(--safe-top));
   padding: 2px 14px;
   border: 3px solid #000;
   background: rgba(20, 20, 24, 0.88);
@@ -344,6 +937,16 @@ function toggleDebug(): void {
   width: max-content;
   max-width: calc(100% - 48px);
   text-align: center;
+}
+
+/* Below the open top strip and its ear. */
+.toast.low {
+  top: calc(var(--top-strip-height) + 56px);
+}
+
+/* Between the drawer on the left and the strip on the right. */
+.side .toast {
+  max-width: calc(100% - 2 * 190px);
 }
 
 .toast.warning {
@@ -370,25 +973,42 @@ function toggleDebug(): void {
   opacity: 1;
 }
 
+/* On a low screen the menu scrolls; it keeps clear of the notch and the home indicator. */
 .shade {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  box-sizing: border-box;
+  padding: var(--safe-padding);
+  overflow-y: auto;
   background: rgba(0, 0, 0, 0.6);
 }
 
 .menu {
+  /* On a narrow phone its buttons stand one under another, and the title shrinks to fit. */
+  container-type: inline-size;
+
   display: grid;
   gap: 10px;
-  width: min(480px, 90vw);
+  width: min(480px, calc(100% - 32px));
+  margin: auto;
+  padding: 16px 0;
   text-align: center;
+}
+
+.side .menu {
+  gap: 8px;
+}
+
+.side .menu h1 {
+  margin: 0;
+  font-size: 28px;
 }
 
 .menu h1 {
   margin: 0 0 12px;
   color: #fff;
-  font: 40px var(--font-pixel);
+  font: min(40px, 11cqi) var(--font-pixel);
   text-shadow: 3px 3px #000;
 }
 
@@ -400,5 +1020,16 @@ function toggleDebug(): void {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+/* Too narrow for two labels side by side. */
+@container (max-width: 419px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.row.single {
+  grid-template-columns: 1fr;
 }
 </style>

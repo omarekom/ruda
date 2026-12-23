@@ -42,10 +42,17 @@ export interface AreaHost {
   viewCenter(): readonly [number, number];
   /** Whether Shift is held, so a press would start a new selection. */
   shiftHeld(): boolean;
+  /**
+   * Whether a finger points: edges are grabbed from further away, and what is in hand waits in
+   * the middle of the view for the Place button instead of following a cursor.
+   */
+  touch(): boolean;
 }
 
 /** How close (CSS px) the cursor must be to an edge of the selection to grab it. */
 const EDGE_GRAB_PX = 12;
+/** A fingertip is broad and covers what it aims at, so it may be further from an edge. */
+const TOUCH_EDGE_GRAB_PX = 28;
 /** How long a handle takes to grow when the cursor comes onto it. */
 const HANDLE_GROW_MS = 120;
 
@@ -55,6 +62,7 @@ function easeOut(t: number): number {
 
 /** At most this share of a cell is an edge, so small cells can still be grabbed to move. */
 const MAX_EDGE_CELLS = 0.35;
+const TOUCH_MAX_EDGE_CELLS = 0.45;
 
 type Drag =
   | { readonly kind: 'select'; readonly anchor: readonly [number, number] }
@@ -199,6 +207,11 @@ export class AreaTool {
     return this.selected ? 'default' : undefined;
   }
 
+  /** Whether a press at the point works on the selection: grabs an edge or the whole of it. */
+  grabs(wx: number, wy: number): boolean {
+    return this.edgesAt(wx, wy) !== undefined || this.overSelection([wx, wy]);
+  }
+
   /** Whether the point is inside the selection, where a press grabs it to move it. */
   private overSelection(point: readonly [number, number] | undefined): boolean {
     return !!point && !!this.selected && rectContains(this.selected, ...cellOf(point));
@@ -226,6 +239,9 @@ export class AreaTool {
         // With a paste in hand, Delete throws it away, as R turns it.
         if (this.paste) this.cancel();
         else this.delete();
+        break;
+      case 'place':
+        this.placePaste();
         break;
     }
   }
@@ -332,7 +348,11 @@ export class AreaTool {
   private edgesAt(wx: number, wy: number): Edges | undefined {
     const rect = this.selected;
     if (!rect) return undefined;
-    const reach = Math.min(MAX_EDGE_CELLS, EDGE_GRAB_PX / this.host.cellSize());
+    const touch = this.host.touch();
+    const reach = Math.min(
+      touch ? TOUCH_MAX_EDGE_CELLS : MAX_EDGE_CELLS,
+      (touch ? TOUCH_EDGE_GRAB_PX : EDGE_GRAB_PX) / this.host.cellSize(),
+    );
     const right = rect.x + rect.width;
     const bottom = rect.y + rect.height;
     const within =
@@ -358,12 +378,15 @@ export class AreaTool {
     available.module = has;
     available.rotate = has || this.paste !== undefined;
     available.paste = clipboardFor(this.host.world) !== undefined;
+    available.place = this.paste !== undefined;
     this.host.hotbar.holding = this.paste && (this.paste.selectPlaced ? 'paste' : 'module');
   }
 
   /** What to draw this frame, `dtMs` after the last one. */
   overlay(dtMs: number): AreaOverlay | undefined {
     const ghost = this.ghost();
+    // Place is greyed out where the ghost does not fit, so its button says so before a press.
+    if (this.paste && ghost) this.host.hotbar.available.place = ghost.fits;
     const shownGhost = this.shownGhost.update(
       ghost && {
         x: ghost.x,
@@ -443,7 +466,7 @@ export class AreaTool {
       const { fragment } = this.paste;
       const [x, y] = pasteCorner(fragment, this.pasteCell());
       const fits = this.fits({ kind: 'paste', x, y, fragment }, fragment);
-      return { x, y, fragment, fits, leaves: undefined };
+      return { x, y, fragment, fits, waiting: this.host.touch(), leaves: undefined };
     }
     if (!this.point) return undefined;
     const cursor = cellOf(this.point);
@@ -454,7 +477,7 @@ export class AreaTool {
       const moved = x !== from.x || y !== from.y;
       const command: Command = { kind: 'moveArea', area: from, toX: x, toY: y, rotation: 0 };
       const fits = !moved || this.fits(command, fragment);
-      return { x, y, fragment, fits, leaves: from };
+      return { x, y, fragment, fits, waiting: false, leaves: from };
     }
     return undefined;
   }
@@ -480,14 +503,20 @@ export class AreaTool {
     this.refresh();
   }
 
-  /** Where the paste in hand is held: at the cursor, or in the middle of the view without one. */
+  /**
+   * Where the paste in hand is held: at the cursor, or in the middle of the view without one
+   * or with touch, where it waits there while the world is moved under it.
+   */
   private pasteCell(): [number, number] {
-    return cellOf(this.point ?? this.host.viewCenter());
+    const point = this.host.touch() ? undefined : this.point;
+    return cellOf(point ?? this.host.viewCenter());
   }
 
   /**
    * Places what is in hand. A paste is placed once and becomes the selection, ready to adjust;
-   * a module stays in hand for the next copy.
+   * a module stays in hand for the next copy. By touch a module is placed once too: its ghost
+   * waits where the copy now lies, so it would only turn red and leave the player wondering;
+   * another copy is a Copy and Paste of the selected one away.
    */
   private placePaste(): void {
     const { paste } = this;
@@ -496,7 +525,7 @@ export class AreaTool {
     const [x, y] = pasteCorner(fragment, this.pasteCell());
     // An empty fragment places nothing, but is let go of all the same.
     if (!this.apply({ kind: 'paste', x, y, fragment })) return;
-    if (!paste.selectPlaced) return;
+    if (!paste.selectPlaced && !this.host.touch()) return;
     this.paste = undefined;
     this.setSelection({ x, y, width: fragment.width, height: fragment.height });
   }

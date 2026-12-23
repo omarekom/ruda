@@ -17,7 +17,9 @@ import {
 import type { SoundOutput } from '../audio/soundEngine';
 import { KeyboardInput } from '../input/keyboard';
 import { PointerInput } from '../input/pointer';
-import { Camera, DEFAULT_CELL_SIZE } from '../renderer/camera';
+import { TouchInput } from '../input/touch';
+import { touchUi } from '../input/touchUi';
+import { Camera, DEFAULT_CELL_SIZE, type Insets } from '../renderer/camera';
 import { crossfade } from '../renderer/crossfade';
 import { labelFontPx, labelPlate, MIN_LABEL_CELL_SIZE } from '../renderer/labels';
 import { Renderer } from '../renderer/renderer';
@@ -25,7 +27,14 @@ import type { PowerState } from '../renderer/lighting';
 import type { Skin } from '../renderer/skins/skin';
 import { CircuitSounds, commandSound, crowdGain, stereoPan, zoomGain } from './gameSounds';
 import { AreaTool } from './areaTool';
-import { rotateHeld, selectSlot, type AreaCommandName, type HotbarState } from './hotbar';
+import {
+  actionBarShown,
+  heldBlock,
+  rotateHeld,
+  selectSlot,
+  type AreaCommandName,
+  type HotbarState,
+} from './hotbar';
 import { MAX_SPEED, TickLoop } from './tickLoop';
 
 const PAN_SPEED_PX_PER_S = 700;
@@ -34,11 +43,22 @@ const BLINK_MS = 1600;
 const BLINK_PERIOD_MS = 400;
 /** Room left around a module and its copies when they are shown. */
 const SHOW_MARGIN_PX = 80;
+const NOTHING_COVERED: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 /**
  * After a double-click jumps to a template, edits wait this long, so a click that was still on
  * its way does not land in the template.
  */
 const JUMP_EDIT_PAUSE_MS = 500;
+/**
+ * Where a label being typed on a touch screen is brought, as a share of the clear part of the
+ * view's height from its top, so the on-screen keyboard rising from the bottom does not cover it.
+ */
+const TYPING_ROW_FROM_TOP = 0.25;
+/**
+ * How far right a label being typed on a touch screen may start, as a share of the clear part of
+ * the view's width.
+ */
+const TYPING_MAX_LEFT = 0.35;
 
 /** What the game tells its screen. */
 export interface GameEvents {
@@ -62,6 +82,7 @@ const UNAVAILABLE: Readonly<Record<AreaCommandName, string>> = {
   rotate: 'game.area.nothingSelected',
   delete: 'game.area.nothingSelected',
   paste: 'game.area.clipboardEmpty',
+  place: 'game.area.occupied',
 };
 
 /** Where the label editor sits on the screen (CSS px), to cover the label it edits. */
@@ -70,6 +91,8 @@ export interface LabelPlacement {
   readonly top: number;
   readonly height: number;
   readonly fontPx: number;
+  /** How far in from the view's right edge the interface covers it; the field stops short of it. */
+  readonly coveredRight: number;
 }
 
 /** Wires the simulation to the canvas: real-time ticks, rendering and input. */
@@ -78,6 +101,7 @@ export class Game {
   private readonly renderer: Renderer;
   private readonly keyboard: KeyboardInput;
   private readonly pointer: PointerInput;
+  private readonly touch: TouchInput;
   private readonly loop: TickLoop;
   private readonly resizeObserver: ResizeObserver;
   /** Kept for as long as the world is open; saving does not clear it. */
@@ -95,8 +119,6 @@ export class Game {
   private naming: Rect | undefined;
   /** The module last taken in hand, which Shift+E takes again. */
   private lastModule: number | undefined;
-  /** The select cursor (Q): the next left press starts a selection, as with Shift held. */
-  private selectArmed = false;
   /** Until when (performance.now) edits are ignored, after jumping to a template. */
   private editsPausedUntil = 0;
 
@@ -120,8 +142,9 @@ export class Game {
       nameModule: (area) => this.nameModule(area),
       notify: (key, values) => this.events.notify(key, values),
       cellSize: () => this.camera.cellSize,
-      viewCenter: () => this.camera.center,
+      viewCenter: () => this.viewMiddle(),
       shiftHeld: () => this.selectsFresh,
+      touch: () => touchUi.value,
     });
     this.pointer = new PointerInput(canvas, this.camera, hotbar, {
       execute: (command) => this.execute(command),
@@ -133,16 +156,36 @@ export class Game {
       destroyAt: (sx, sy) => this.destroyAt(sx, sy),
       editLabelAt: (sx, sy) => this.requestLabelEdit(sx, sy),
       selecting: () => this.areaInput,
-      selectArmed: () => this.selectArmed,
-      areaPress: (wx, wy, fresh) => {
-        // Once a selection is started, the select cursor has done its job.
-        if (fresh) this.selectArmed = false;
-        this.areas.press(wx, wy, fresh);
-      },
+      selectArmed: () => hotbar.selectArmed,
+      areaPress: (wx, wy, fresh) => this.areaPress(wx, wy, fresh),
       areaDrag: (x, y) => this.areas.dragTo(x, y),
       areaRelease: () => this.areas.release(),
       areaInterrupt: () => this.areas.interrupt(),
       areaCancel: () => this.areas.cancel(),
+    });
+    this.touch = new TouchInput(canvas, this.camera, {
+      tap: (x, y) => this.useOrPlace(x, y),
+      openTemplateAt: (x, y) => this.openTemplateAt(x, y),
+      breakAt: (sx, sy) => this.breakAt(sx, sy),
+      writeLabelAt: (sx, sy) => {
+        hotbar.labelArmed = false;
+        this.requestLabelEdit(sx, sy);
+      },
+      labelArmed: () => hotbar.labelArmed,
+      selecting: () => this.areaInput,
+      selectArmed: () => hotbar.selectArmed,
+      // With something in hand the world moves under its ghost, so a finger never grabs it.
+      grabsArea: (wx, wy) =>
+        !this.areas.pasting && (hotbar.selectArmed || this.areas.grabs(wx, wy)),
+      areaTap: (wx, wy) => {
+        if (this.areas.pasting) return;
+        this.areas.press(wx, wy, false);
+        this.areas.release();
+      },
+      areaPress: (wx, wy, fresh) => this.areaPress(wx, wy, fresh),
+      areaDrag: (x, y) => this.areas.dragTo(x, y),
+      areaRelease: () => this.areas.release(),
+      areaInterrupt: () => this.areas.interrupt(),
     });
     this.keyboard = new KeyboardInput({
       zoomBy: (factor) => {
@@ -164,7 +207,7 @@ export class Game {
         else rotateHeld(hotbar);
       },
       makeModule: () => this.runAreaCommand('module'),
-      toggleSelect: () => (this.selectArmed = !this.selectArmed),
+      toggleSelect: () => this.toggleSelect(),
       fitAll: () => {
         if (!this.fitAll()) this.events.warn('game.view.empty');
       },
@@ -197,7 +240,9 @@ export class Game {
     if (enabled) {
       this.keyboard.attach();
       this.pointer.attach();
+      this.touch.attach();
     } else {
+      this.touch.detach();
       this.pointer.detach();
       this.keyboard.detach();
     }
@@ -240,8 +285,11 @@ export class Game {
     this.loop.speed = speed;
   }
 
-  /** Where the hotbar's top edge lies on the canvas (CSS px); nothing is shown under it. */
-  hotbarTop: number | undefined;
+  /**
+   * How much of each edge of the view the interface covers (CSS px): the hotbar, and on a phone
+   * the strip of buttons. What the game brings into view stays clear of it.
+   */
+  covered: Insets = NOTHING_COVERED;
 
   /** The part of the bottom edge (left, right in canvas pixels) where edge scrolling is off. */
   set bottomEdgeGap(gap: readonly [number, number] | undefined) {
@@ -253,9 +301,9 @@ export class Game {
     this.tick();
   }
 
-  /** The cell under the mouse cursor, if it is over the world. */
+  /** The cell under the mouse cursor, if it is over the world, or else the cell last touched. */
   hoveredCell(): readonly [number, number] | undefined {
-    return this.pointer.overlay().hover;
+    return this.pointer.overlay().hover ?? this.touch.touchedCell;
   }
 
   /** Runs a command of the action bar, or says why it cannot be used right now. */
@@ -269,21 +317,65 @@ export class Game {
    * button, or choosing a block).
    */
   holdModule(module: number): void {
-    this.selectArmed = false;
+    this.hotbar.selectArmed = false;
+    this.hotbar.labelArmed = false;
     this.lastModule = module;
     this.areas.startModule(module);
   }
 
   /** Chooses a block in the hotbar, letting go of the selection and anything in hand. */
   chooseSlot(index: number): void {
-    this.selectArmed = false;
+    this.hotbar.selectArmed = false;
+    this.hotbar.labelArmed = false;
     this.areas.reset();
     selectSlot(this.hotbar, index);
   }
 
+  /**
+   * A click or tap on a hotbar slot: chooses its block, or turns the block if it is already in
+   * hand, which is how touch screens turn blocks.
+   */
+  clickSlot(index: number): void {
+    const held = index === this.hotbar.selected && !this.hotbar.selectArmed;
+    if (held && !actionBarShown(this.hotbar)) rotateHeld(this.hotbar);
+    else this.chooseSlot(index);
+  }
+
+  /** The select cursor (Q, or the Select slot): the next press selects, as with Shift held. */
+  toggleSelect(): void {
+    this.hotbar.selectArmed = !this.hotbar.selectArmed;
+    this.hotbar.labelArmed = false;
+  }
+
+  /**
+   * The label tool (touch screens): the next tap writes a label, or edits the one there, also
+   * over a block. Turning it on lets go of the selection and anything in hand.
+   */
+  toggleLabelTool(): void {
+    const armed = !this.hotbar.labelArmed;
+    if (armed) {
+      this.hotbar.selectArmed = false;
+      this.areas.reset();
+    }
+    this.hotbar.labelArmed = armed;
+  }
+
   /** Whether a left press starts a new selection: Shift is held, or the select cursor is on. */
   private get selectsFresh(): boolean {
-    return this.keyboard.shiftHeld || this.selectArmed;
+    return this.keyboard.shiftHeld || this.hotbar.selectArmed;
+  }
+
+  private areaPress(wx: number, wy: number, fresh: boolean): void {
+    // Once a selection is started, the select cursor has done its job.
+    if (fresh) this.hotbar.selectArmed = false;
+    this.areas.press(wx, wy, fresh);
+  }
+
+  /** The middle of the part of the view the interface leaves clear, in cells. */
+  private viewMiddle(): readonly [number, number] {
+    const [width, height] = this.camera.viewSize;
+    const { top, right, bottom, left } = this.covered;
+    return this.camera.screenToWorld((left + width - right) / 2, (top + height - bottom) / 2);
   }
 
   /** The left button works on areas while one is selected or something is in hand to place. */
@@ -304,8 +396,9 @@ export class Game {
    * false if there was nothing to let go of, so Esc can open the menu.
    */
   escape(): boolean {
-    if (this.selectArmed) {
-      this.selectArmed = false;
+    if (this.hotbar.selectArmed || this.hotbar.labelArmed) {
+      this.hotbar.selectArmed = false;
+      this.hotbar.labelArmed = false;
       return true;
     }
     return this.areas.cancel();
@@ -336,7 +429,7 @@ export class Game {
   showTemplate(module: number): void {
     const source = this.simulation.blocks.module(module);
     if (!source) return;
-    this.revealAbove(source);
+    this.revealClear(source);
     this.flashModule(module);
   }
 
@@ -352,7 +445,7 @@ export class Game {
       right = Math.max(right, placement.x + width);
       bottom = Math.max(bottom, placement.y + height);
     }
-    this.revealAbove({ x: left, y: top, width: right - left, height: bottom - top });
+    this.revealClear({ x: left, y: top, width: right - left, height: bottom - top });
     this.flashModule(module);
   }
 
@@ -373,32 +466,26 @@ export class Game {
   }
 
   /**
-   * Zooms to show everything in the world at once, above the hotbar: out as far as needed, and in
-   * to fill the view, but not past 100 % unless already closer. False for an empty world.
+   * Zooms to show everything in the world at once, clear of the interface: out as far as needed,
+   * and in to fill the view, but not past 100 % unless already closer. False for an empty world.
    */
   fitAll(): boolean {
     const bounds = contentBounds(this.simulation.blocks);
     if (!bounds) return false;
-    this.revealAbove(bounds, Math.max(this.camera.cellSize, DEFAULT_CELL_SIZE));
+    this.revealClear(bounds, Math.max(this.camera.cellSize, DEFAULT_CELL_SIZE));
     return true;
   }
 
   /**
-   * Brings the area into view in the part of the view above the hotbar, zooming out as needed
-   * and in only up to `zoomInUpTo` (a cell size; by default not at all).
+   * Brings the area into view in the part of the view the interface leaves clear, zooming out
+   * as needed and in only up to `zoomInUpTo` (a cell size; by default not at all).
    */
-  private revealAbove(area: Rect, zoomInUpTo?: number): void {
-    const [, viewHeight] = this.camera.viewSize;
-    // The hotbar covers the bottom of the view, so what is shown stays above it.
-    const underHotbar = this.hotbarTop === undefined ? 0 : viewHeight - this.hotbarTop;
+  private revealClear(area: Rect, zoomInUpTo?: number): void {
+    const room = (covered: number) => Math.max(SHOW_MARGIN_PX, covered + SHOW_MARGIN_PX / 2);
+    const { top, right, bottom, left } = this.covered;
     this.camera.reveal(
       area,
-      {
-        top: SHOW_MARGIN_PX,
-        right: SHOW_MARGIN_PX,
-        bottom: Math.max(SHOW_MARGIN_PX, underHotbar + SHOW_MARGIN_PX / 2),
-        left: SHOW_MARGIN_PX,
-      },
+      { top: room(top), right: room(right), bottom: room(bottom), left: room(left) },
       zoomInUpTo,
     );
   }
@@ -497,7 +584,52 @@ export class Game {
 
   labelPlacement(x: number, y: number): LabelPlacement {
     const { left, top, height } = labelPlate(this.camera, x, y, 0);
-    return { left, top, height, fontPx: labelFontPx(this.camera.cellSize) };
+    return {
+      left,
+      top,
+      height,
+      fontPx: labelFontPx(this.camera.cellSize),
+      coveredRight: this.covered.right,
+    };
+  }
+
+  /**
+   * Brings the cell into the upper part of the view if it is lower, so the keyboard a touch
+   * screen opens for typing its label does not cover it, and into the left half, so the label
+   * has room to grow to the right; and out from under the interface, which the label would be
+   * typed under otherwise.
+   */
+  revealForTyping(x: number, y: number): void {
+    const [width, height] = this.camera.viewSize;
+    const { top, right, left } = this.covered;
+    const cell = this.camera.cellSize;
+    const [sx, sy] = this.camera.worldToScreen(x, y + 0.5);
+    const highest = top + cell;
+    const lowest = Math.max(highest, top + (height - top) * TYPING_ROW_FROM_TOP);
+    const leftmost = left + cell / 2;
+    const rightmost = Math.max(leftmost, left + (width - left - right) * TYPING_MAX_LEFT);
+    this.camera.panBy(
+      sx > rightmost ? sx - rightmost : Math.min(0, sx - leftmost),
+      sy > lowest ? sy - lowest : Math.min(0, sy - highest),
+    );
+  }
+
+  /** A tap on a cell: uses the lever, button or delayer there, or else places the held block. */
+  private useOrPlace(x: number, y: number): void {
+    const block = this.simulation.blocks.get(x, y);
+    if (block && isInteractive(block)) this.execute({ kind: 'interact', x, y });
+    else this.execute({ kind: 'place', x, y, block: heldBlock(this.hotbar) });
+  }
+
+  /**
+   * A long press: breaks the block under the finger; false where there is none, and the press
+   * writes a label there instead.
+   */
+  private breakAt(sx: number, sy: number): boolean {
+    const [x, y] = this.camera.cellAt(sx, sy);
+    if (!this.simulation.blocks.get(x, y)) return false;
+    this.execute({ kind: 'remove', x, y });
+    return true;
   }
 
   /** Breaks the block under a screen point, or else the label shown there. */
@@ -601,12 +733,13 @@ export class Game {
     if (dx || dy) this.camera.panBy(dx * distance, dy * distance);
     this.playCircuitSounds();
     const pointer = this.pointer.overlay();
-    const point = this.pointer.aimedPoint();
+    const point = this.pointer.aimedPoint() ?? this.touch.aimedPoint();
     this.areas.hover(point);
     const areaCursor = this.areas.cursorAt(point);
     this.setCursor(areaCursor ?? 'crosshair');
     const overlay = {
       ...pointer,
+      hold: pointer.hold ?? this.touch.hold(),
       // Working on areas, the mouse cursor tells what a press does, and a press builds nothing,
       // so the cell frame of building is not shown.
       hover: areaCursor === undefined ? pointer.hover : undefined,

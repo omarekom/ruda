@@ -38,7 +38,8 @@ onMounted(() => button.value?.focus());
   justify-content: center;
   gap: 16px;
   box-sizing: border-box;
-  padding: 24px;
+  padding: calc(24px + var(--safe-top)) calc(24px + var(--safe-right))
+    calc(24px + var(--safe-bottom)) calc(24px + var(--safe-left));
   background: #16171b;
   color: #fff;
   font: 26px var(--font-retro);

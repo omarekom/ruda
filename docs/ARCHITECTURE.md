@@ -87,6 +87,9 @@ pnpm workspaces, TypeScript 6 (strict), Vite, Vue 3, vue-i18n, idb, Fontsource (
 - Pausing, single steps and speed live in the app's `TickLoop`, not in the core: the game pauses while its menu is open, and debug mode has its own controls, including a max speed that fills a fixed slice of every frame with ticks.
 - Small per-browser settings (last world, a day/night choice that differs from the system) are kept in `localStorage` (`preferences.ts`); they are conveniences, so blocked storage only means nothing is remembered.
 - Fonts are bundled from Fontsource packages, so the app makes no third-party requests.
+- The page is laid out under a phone's notch and bars (`viewport-fit=cover`) and its height is `100dvh`. `style.css` gives the safe-area insets as `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` (and `--safe-padding`, `--safe-width`, `--safe-height`): every new screen, panel or edge-hugging control pads or sizes itself with them, and nothing uses `vh`.
+- Ruda can be added to a phone's home screen (`manifest.webmanifest`), but it has no service worker on purpose: the installed app loads from the server like the site, so every release reaches it, and nothing can leave a player stuck on an old version. `.htaccess` has the page and the manifest revalidated on every visit and keeps the hashed assets for a year. Adding offline play would need a service worker with its own update flow; do not add one without that.
+- `GameHud` reports to the game how much of each edge of the view the interface covers (`Game.covered`), so what the game brings into view, and the ghost of a paste waiting in the middle, stay in the clear part.
 
 ## Rendering
 
@@ -117,6 +120,8 @@ pnpm workspaces, TypeScript 6 (strict), Vite, Vue 3, vue-i18n, idb, Fontsource (
 ## Mouse placement
 
 One click places one block (no painting). Pressing the left button shows a ghost block, dragging sets its rotation, releasing places it. The right button breaks. `PointerInput` owns these primary and secondary actions; the keyboard aliases (Space, Delete) run them at the cursor as single clicks, so they never hold the mouse. Holding the left button still for `LABEL_HOLD_MS` writes a label instead (a timer started on press, cancelled by release or by moving a few pixels); the renderer draws the filling ring from the overlay.
+
+Fingers and pens go to `TouchInput` (`PointerInput` takes only `pointerType === 'mouse'`). It is a small gesture state machine per finger: a press becomes a tap on lift, a long press after `LONG_PRESS_MS`, or a pan once it moves past a few pixels; a second finger turns it into a pinch (zoom about the fingers' middle plus pan), and a press that `grabsArea` (the select cursor is on, or it lands on the selection or its edges) drives the same area press, drag and release as the left button. It changes the world only through the game's actions, which issue commands as the mouse does. `touchUi` and `phoneUi` (media queries) decide only what the interface shows; the gestures work on any device.
 
 ## Modules
 

@@ -79,7 +79,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
   font: 26px var(--font-retro);
@@ -95,7 +96,7 @@ h1 {
 .rows {
   box-sizing: border-box;
   width: min(620px, 100%);
-  max-height: 70vh;
+  max-height: calc(var(--safe-height) * 0.7);
   padding: 10px 18px;
 }
 

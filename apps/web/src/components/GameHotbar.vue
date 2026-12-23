@@ -1,16 +1,27 @@
 <script setup lang="ts">
+import { isRotatable } from '@ruda/core';
 import { useI18n } from 'vue-i18n';
 import { HOTBAR_SLOTS, hotbarIcon, type HotbarState } from '../game/hotbar';
+import { phoneUi, sideUi, touchUi } from '../input/touchUi';
 import { workshopSkin } from '../renderer/skins/workshop';
 import BlockIcon from './BlockIcon.vue';
+import PixelIcon from './PixelIcon.vue';
 
 defineProps<{ state: HotbarState }>();
-const emit = defineEmits<{ select: [index: number] }>();
+const emit = defineEmits<{
+  select: [index: number];
+  /** The Select slot (touch only): the next press on the world selects. */
+  selectArea: [];
+}>();
 const { t } = useI18n();
 </script>
 
 <template>
-  <nav class="slots blocky-panel" :aria-label="t('hotbar.label')">
+  <nav
+    class="slots blocky-panel"
+    :class="{ phone: phoneUi, side: sideUi }"
+    :aria-label="t('hotbar.label')"
+  >
     <button
       v-for="(type, index) in HOTBAR_SLOTS"
       :key="type"
@@ -26,8 +37,28 @@ const { t } = useI18n();
         :skin="workshopSkin"
         :size="34"
       />
-      <!-- With a module in hand no block is held, so no slot is framed. -->
-      <span v-if="index === state.selected && state.holding !== 'module'" class="frame" />
+      <!-- With a module in hand no block is held, so no slot is framed; nor while the next press selects. -->
+      <template v-if="index === state.selected && state.holding !== 'module' && !state.selectArmed">
+        <!-- On touch screens tapping the held block again turns it: the frame shows it can turn. -->
+        <span class="frame">
+          <template v-if="touchUi && isRotatable(type)">
+            <PixelIcon class="turn-head right" name="turnHead" />
+            <PixelIcon class="turn-head left" name="turnHead" />
+          </template>
+        </span>
+      </template>
+    </button>
+    <button
+      v-if="touchUi"
+      type="button"
+      class="slot select-slot"
+      :class="{ selected: state.selectArmed }"
+      :aria-pressed="state.selectArmed"
+      :aria-label="t('hotbar.select')"
+      @click="emit('selectArea')"
+    >
+      <PixelIcon class="select-icon" name="select" />
+      <span v-if="state.selectArmed" class="frame armed" />
     </button>
   </nav>
 </template>
@@ -37,6 +68,29 @@ const { t } = useI18n();
   display: flex;
   gap: 3px;
   padding: 4px;
+}
+
+/*
+ * On a phone the blocks wrap into two rows of large slots, easy to hit with a finger, with the
+ * Select slot standing apart beside them, as tall as both rows.
+ */
+.slots.phone {
+  --slot: min(56px, calc((100vw - 48px) / 6));
+
+  display: grid;
+  grid-template-columns: repeat(5, var(--slot)) var(--slot);
+}
+
+/*
+ * On a phone on its side the two rows stand as two columns along the left edge, the Select slot
+ * below them, as wide as both.
+ */
+.slots.side {
+  --slot: min(56px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 56px) / 6));
+
+  grid-template-rows: repeat(5, var(--slot)) var(--slot);
+  grid-template-columns: repeat(2, var(--slot));
+  grid-auto-flow: column;
 }
 
 .slot {
@@ -52,8 +106,15 @@ const { t } = useI18n();
   cursor: pointer;
 }
 
-.slot:not(.selected):hover {
-  background: #3a3b42;
+.phone .slot {
+  width: var(--slot);
+  height: var(--slot);
+}
+
+@media (hover: hover) {
+  .slot:not(.selected):hover {
+    background: #3a3b42;
+  }
 }
 
 .slot.selected {
@@ -74,5 +135,62 @@ const { t } = useI18n();
     0 0 0 2px #000,
     inset 0 0 0 2px #000;
   pointer-events: none;
+}
+
+.phone .frame {
+  inset: -5px;
+}
+
+/*
+ * Arrowheads on two corners of the frame, as if it spun: tapping again turns the block. Each is
+ * outlined in black one pixel wide, as the frame is.
+ */
+.turn-head {
+  position: absolute;
+  color: #fff;
+  font-size: 18px;
+  filter: drop-shadow(2px 0 #000) drop-shadow(-2px 0 #000) drop-shadow(0 2px #000)
+    drop-shadow(0 -2px #000);
+}
+
+.turn-head.right {
+  top: 4px;
+  right: -13px;
+}
+
+.turn-head.left {
+  bottom: 4px;
+  left: -13px;
+  rotate: 180deg;
+}
+
+/* Set a little apart from the blocks, as it is a tool, not a block. */
+.select-slot {
+  margin-left: 10px;
+  color: #9fc4ff;
+}
+
+.phone .select-slot {
+  grid-row: 1 / span 2;
+  grid-column: 6;
+  height: auto;
+  margin-left: 6px;
+}
+
+.side .select-slot {
+  grid-row: 6;
+  grid-column: 1 / span 2;
+  width: auto;
+  height: var(--slot);
+  margin: 6px 0 0;
+}
+
+.select-icon {
+  font-size: 28px;
+}
+
+/* Armed, it is framed in the selection's blue: the next press selects. */
+.frame.armed {
+  border-color: #5aa0ff;
 }
 </style>

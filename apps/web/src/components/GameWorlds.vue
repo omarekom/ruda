@@ -15,6 +15,7 @@ import { worldSkin } from '../theme';
 import { fileErrorKey } from '../storage/fileErrors';
 import { isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
+import { touchUi } from '../input/touchUi';
 import { formatRelativeTime } from '../relativeTime';
 import { downloadRudaFile, RUDA_FILE_ACCEPT } from '../storage/files';
 import { createEmptyWorld, createWorld, renameWorld } from '../storage/worldActions';
@@ -260,8 +261,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
         v-model="search"
         class="search blocky-field"
         type="search"
-        :placeholder="t('game.worlds.search')"
-        :aria-label="t('game.worlds.search')"
+        :placeholder="t(touchUi ? 'game.worlds.searchTouch' : 'game.worlds.search')"
+        :aria-label="t('game.worlds.searchTouch')"
       />
       <button type="button" class="blocky-button" @click="fileInput?.click()">
         {{ t('game.worlds.import') }}
@@ -354,7 +355,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
     </div>
 
     <p v-if="worlds.length === 0" class="empty">{{ t('game.worlds.empty') }}</p>
-    <p class="hint">{{ t('game.worlds.keys') }}</p>
+    <p v-if="!touchUi" class="hint">{{ t('game.worlds.keys') }}</p>
 
     <ConfirmDialog
       v-if="deleting"
@@ -396,7 +397,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   gap: 14px;
   box-sizing: border-box;
   height: 100%;
-  padding: 18px 16px 12px;
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
   /* The night slabs, large and dimmed: a calm floor under the cards. */
   background:
     linear-gradient(rgba(12, 13, 16, 0.55), rgba(12, 13, 16, 0.55)),
@@ -427,6 +429,19 @@ h1 {
   background: #0c0d10;
   box-shadow: inset 0 0 0 2px #444;
   font: 26px var(--font-retro);
+}
+
+/* On a narrow screen the search gets a row of its own, under Back and Import. */
+@media (max-width: 599px) {
+  .bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .search {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 .grid {
@@ -523,6 +538,13 @@ h1 {
 .card:focus-visible .tools,
 .card:focus-within .tools {
   opacity: 1;
+}
+
+/* Without hover they could never be found, so touch screens always show them. */
+@media (hover: none) {
+  .tools {
+    opacity: 1;
+  }
 }
 
 .tools .icon-button {

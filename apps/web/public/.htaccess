@@ -9,3 +9,16 @@ RewriteRule ^ https://ruda.omarek.cz%{REQUEST_URI} [L,R=301]
 <IfModule mod_headers.c>
     Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
 </IfModule>
+
+# A new release must reach everyone, also Ruda added to a phone's home screen, so the page
+# and the manifest are checked with the server on every visit. The built assets carry a hash of
+# their content in their names, so they never change and are kept for a year. There is no
+# service worker on purpose: nothing keeps an old version offline.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|webmanifest)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <If "%{REQUEST_URI} =~ m#^/assets/#">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+</IfModule>

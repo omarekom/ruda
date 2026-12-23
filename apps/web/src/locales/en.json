@@ -21,12 +21,16 @@
     "title": "Changelog",
     "named": "{version} – {name}",
     "names": {
+      "v1_4": "Touch update",
       "v1_3": "Modular update",
       "v1_2": "Sound update",
       "v1_1": "Text update"
     },
     "done": "Done",
     "versions": {
+      "v1_4": [
+        "Touch screens: Ruda plays on phones and tablets. Tap to place, hold to break, drag to move and pinch to zoom."
+      ],
       "v1_3": [
         "Selection: Shift + drag to select, then move, copy, paste, rotate or delete it.",
         "Modules: make a module from a selection (M) and place copies that follow every change to it. E opens the modules panel."
@@ -48,7 +52,7 @@
     }
   },
   "start": {
-    "tagline": "Now with modules!",
+    "tagline": "Now Touchable!",
     "play": "Play",
     "worlds": "Worlds…"
   },
@@ -72,7 +76,9 @@
     "label": {
       "field": "Label",
       "placeholder": "Label…",
-      "zoomIn": "Zoom in to see and write labels"
+      "zoomIn": "Zoom in to see and write labels",
+      "tool": "Write a label",
+      "tapToWrite": "Tap a cell to write a label, or a label to edit it, even over a block"
     },
     "history": {
       "undone": "Undo",
@@ -80,7 +86,9 @@
       "undoNothing": "Nothing left to undo",
       "redoNothing": "Nothing left to redo",
       "undoLimit": "Can't go further back: only {count} steps are kept",
-      "changedSince": "Can't reverse that area edit: it changed since. Press again for the one before"
+      "changedSince": "Can't reverse that area edit: it changed since. Press again for the one before",
+      "undo": "Undo",
+      "redo": "Redo"
     },
     "menu": {
       "open": "Menu",
@@ -89,7 +97,14 @@
       "controls": "Controls…",
       "debugOn": "Debug mode",
       "debugOff": "Hide debug mode",
-      "startScreen": "Start screen"
+      "startScreen": "Start screen",
+      "save": "Save",
+      "fitAll": "Show whole world",
+      "fullscreenOn": "Full screen",
+      "fullscreenOff": "Leave full screen"
+    },
+    "fullscreen": {
+      "addToHomeScreen": "For the whole screen, add Ruda to the Home Screen (Share, then Add to Home Screen) and open it from there"
     },
     "controls": {
       "title": "Controls",
@@ -141,7 +156,9 @@
         "makeModule": "Make a module of the selection",
         "fitAll": "Zoom to show the whole world",
         "selectCursor": "Select with the next click or drag, without Shift",
-        "openTemplate": "Go to a copy's template, to edit it"
+        "openTemplate": "Go to a copy's template, to edit it",
+        "areaCommands": "Copy, cut, paste, turn, make module, delete",
+        "placeHeld": "Place a paste or a module: move the world under it until it turns green"
       },
       "keys": {
         "middleDrag": "Middle drag",
@@ -155,7 +172,23 @@
         "space": "Space",
         "delete": "Delete",
         "shiftDrag": "Shift + left drag",
-        "doubleClick": "Double click"
+        "doubleClick": "Double click",
+        "tap": "Tap",
+        "hold": "Hold",
+        "drag": "Drag",
+        "pinch": "Two fingers",
+        "doubleTap": "Double tap",
+        "tapSlotAgain": "Tap its slot again",
+        "holdEmpty": "Hold an empty cell",
+        "selectSlot": "Select slot + drag",
+        "undoButton": "Undo button",
+        "redoButton": "Redo button",
+        "menuButton": "Menu",
+        "modulesButton": "Modules button",
+        "actionBar": "Action bar",
+        "tapOutside": "Tap outside",
+        "placeButton": "Place",
+        "labelButton": "Label button + tap"
       }
     },
     "worlds": {
@@ -174,7 +207,8 @@
       "nameLabel": "World name",
       "confirmDelete": "Delete “{name}”? It will be lost forever!",
       "repaired": "The file was damaged. Ruda loaded what it could read and left out the rest, so some blocks may be missing. (1 problem found) | The file was damaged. Ruda loaded what it could read and left out the rest, so some blocks may be missing. ({n} problems found)",
-      "keys": "Arrows select world · Enter plays · F2 renames · Del deletes · E exports · I imports · Esc back"
+      "keys": "Arrows select world · Enter plays · F2 renames · Del deletes · E exports · I imports · Esc back",
+      "searchTouch": "Search worlds…"
     },
     "loading": {
       "steps": {
@@ -207,6 +241,10 @@
       "invalidText": "A description can't hold tabs or other control characters",
       "nothingSelected": "Nothing selected: Shift + drag selects an area",
       "clipboardEmpty": "Nothing copied yet"
+    },
+    "tools": {
+      "show": "More buttons",
+      "hide": "Fewer buttons"
     }
   },
   "debug": {
@@ -290,7 +328,10 @@
     "invalid_content": "The world in the file is damaged and cannot be loaded."
   },
   "hotbar": {
-    "label": "Hotbar"
+    "label": "Hotbar",
+    "select": "Select an area",
+    "show": "Show the hotbar",
+    "hide": "Hide the hotbar"
   },
   "actionBar": {
     "label": "Actions",
@@ -369,11 +410,6 @@
       "invalid_description": "The description can have up to 500 characters.",
       "invalid_data": "This world cannot be shared (it may be too large or damaged)."
     }
-  },
-  "mobile": {
-    "unsupported": "Ruda needs a mouse and a keyboard, so it doesn't work on phones and tablets yet.",
-    "later": "Touch support is coming in the future. Until then, come back on a computer!",
-    "continueAnyway": "Continue anyway"
   },
   "motion": {
     "title": "Flashing lights",
@@ -464,6 +500,7 @@
     "rename": "Click to rename",
     "dissolve": "Dissolve",
     "dissolveTip": "Turns the module back into plain blocks, which stay where they are",
-    "dissolveUsed": "Used {count}x – remove its copies first"
+    "dissolveUsed": "Used {count}x – remove its copies first",
+    "howTouch": "To make one, tap Select in the hotbar, drag over an area, tap Make module and give it a name. The name is the label in its top left cell."
   }
 }

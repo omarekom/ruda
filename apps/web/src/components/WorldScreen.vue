@@ -18,7 +18,10 @@ import type { OpenWorld } from '../game/openWorld';
 import type { Notice } from '../game/notice';
 import { refusalNotice } from '../game/refusals';
 import { useKeyHelp, type KeyRow, type KeySection } from '../input/keyHelp';
-import { NEW_WORLD_CELL_SIZE } from '../renderer/camera';
+import { primeKeyboard } from '../input/keyboardPrime';
+import { touchUi } from '../input/touchUi';
+import { enterFullscreen, exitFullscreen, fullscreen, fullscreenAvailable } from '../fullscreen';
+import { NEW_WORLD_CELL_SIZE, type Insets } from '../renderer/camera';
 import type { WorldStore } from '../storage/worldStore';
 import { worldSkin } from '../theme';
 import ConfirmDialog from './ConfirmDialog.vue';
@@ -178,15 +181,16 @@ watch(inputEnabled, (next) => game.value?.setInputEnabled(next));
 
 /** Kept here too, since the hotbar can report before the game exists. */
 let bottomEdgeGap: readonly [number, number] | undefined;
-let hotbarSpan: HotbarSpan | undefined;
+let covered: Insets | undefined;
 
 function onHotbarSpan(span: HotbarSpan): void {
-  hotbarSpan = span;
   bottomEdgeGap = [span.left - HOTBAR_EDGE_MARGIN_PX, span.right + HOTBAR_EDGE_MARGIN_PX];
-  if (game.value) {
-    game.value.bottomEdgeGap = bottomEdgeGap;
-    game.value.hotbarTop = span.top;
-  }
+  if (game.value) game.value.bottomEdgeGap = bottomEdgeGap;
+}
+
+function onCovered(insets: Insets): void {
+  covered = insets;
+  if (game.value) game.value.covered = insets;
 }
 
 /** Turning debug mode off returns time to normal. */
@@ -225,6 +229,23 @@ function undoOrRedo(action: 'undo' | 'redo'): void {
   }
 }
 
+/** The label tool says what to do next, as there is no cursor to show it. */
+function toggleLabelTool(): void {
+  game.value?.toggleLabelTool();
+  if (hotbar.labelArmed) showNotice('game.label.tapToWrite');
+}
+
+/** Where the browser cannot show the page on the whole screen, it says how to get there. */
+function toggleFullscreen(): void {
+  if (!fullscreenAvailable) showNotice('game.fullscreen.addToHomeScreen');
+  else if (fullscreen.value) exitFullscreen();
+  else enterFullscreen();
+}
+
+function fitAll(): void {
+  if (game.value && !game.value.fitAll()) showNotice('game.view.empty', { warning: true });
+}
+
 function nameOf(module: number): string {
   return moduleName(simulation.blocks, module) ?? '';
 }
@@ -250,6 +271,10 @@ function startLabelEdit(x: number, y: number, text: string): void {
   if (!current.labelsShown) {
     showNotice('game.label.zoomIn', { warning: true });
     return;
+  }
+  if (touchUi.value) {
+    primeKeyboard();
+    current.revealForTyping(x, y);
   }
   current.setEditingLabel([x, y]);
   editingLabel.value = { x, y, text, placement: current.labelPlacement(x, y) };
@@ -371,7 +396,7 @@ onMounted(() => {
   game.value.paused = paused.value;
   game.value.speed = speed.value;
   game.value.bottomEdgeGap = bottomEdgeGap;
-  game.value.hotbarTop = hotbarSpan?.top;
+  if (covered) game.value.covered = covered;
   game.value.start();
   autosaveTimer = setInterval(() => void autosave(), AUTOSAVE_INTERVAL_MS);
   window.addEventListener('keydown', onKeyDown);
@@ -414,7 +439,13 @@ onBeforeUnmount(() => {
       :blocked="leaving || modulesOpen"
       :debug-on="debugOn"
       :consume-escape="consumeEscape"
-      @slot="(index) => game?.chooseSlot(index)"
+      @slot="(index) => game?.clickSlot(index)"
+      @select-area="game?.toggleSelect()"
+      @label-tool="toggleLabelTool"
+      @undo="undoOrRedo('undo')"
+      @redo="undoOrRedo('redo')"
+      @save="void save()"
+      @fit-all="fitAll"
       @command="(command) => game?.runAreaCommand(command)"
       @cancel="game?.escape()"
       @modules="modulesOpen = true"
@@ -422,6 +453,8 @@ onBeforeUnmount(() => {
       @debug="toggleDebug"
       @start="leave"
       @hotbar-span="onHotbarSpan"
+      @covered="onCovered"
+      @fullscreen="toggleFullscreen"
     />
     <ModulesPanel
       v-if="modulesOpen && game"
@@ -451,6 +484,8 @@ onBeforeUnmount(() => {
 .world-screen {
   position: relative;
   height: 100%;
+  /* Nothing in it may scroll the page, not even a text field taking the focus near an edge. */
+  overflow: clip;
 }
 
 .world {
@@ -461,5 +496,7 @@ onBeforeUnmount(() => {
   height: 100%;
   cursor: crosshair;
   touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 </style>

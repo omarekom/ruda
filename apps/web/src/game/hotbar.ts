@@ -38,8 +38,20 @@ export interface HotbarSpan {
   readonly top: number;
 }
 
-/** The commands on a selection, in the order of the action bar; Delete comes last, away from the others. */
-export const AREA_COMMANDS = ['copy', 'cut', 'paste', 'rotate', 'module', 'delete'] as const;
+/**
+ * The commands on a selection, in the order of the action bar; Delete comes last, away from the
+ * others. Place puts down what is in hand where its ghost waits, which only touch controls do
+ * with a button; the mouse places with a click.
+ */
+export const AREA_COMMANDS = [
+  'copy',
+  'cut',
+  'paste',
+  'rotate',
+  'module',
+  'delete',
+  'place',
+] as const;
 export type AreaCommandName = (typeof AREA_COMMANDS)[number];
 
 /** UI state of the hotbar; shared by the Vue panel and the canvas input handlers. */
@@ -55,6 +67,10 @@ export interface HotbarState {
    * again with every click).
    */
   holding: 'paste' | 'module' | undefined;
+  /** The select cursor (Q, or the hotbar's Select slot): the next press starts a selection. */
+  selectArmed: boolean;
+  /** The label tool (touch screens): the next tap writes a label. */
+  labelArmed: boolean;
 }
 
 export function createHotbarState(): HotbarState {
@@ -69,8 +85,11 @@ export function createHotbarState(): HotbarState {
       rotate: false,
       module: false,
       delete: false,
+      place: false,
     },
     holding: undefined,
+    selectArmed: false,
+    labelArmed: false,
   };
 }
 

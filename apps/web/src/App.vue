@@ -15,11 +15,12 @@ import KeyHelp from './components/KeyHelp.vue';
 import StartScreen from './components/StartScreen.vue';
 import WorldScreen from './components/WorldScreen.vue';
 import type { OpenWorld } from './game/openWorld';
+import { enterFullscreen } from './fullscreen';
 import type { LibraryHost } from './library/host';
 import LibraryView from './library/LibraryView.vue';
-import MobileNotice from './components/MobileNotice.vue';
 import MotionNotice from './components/MotionNotice.vue';
 import { readPreferences, writePreference } from './preferences';
+import { phoneUi } from './input/touchUi';
 import { createEmptyWorld, createWorld } from './storage/worldActions';
 import { fileErrorKey } from './storage/fileErrors';
 import { WorldStore, type Recovery, type StoredWorld } from './storage/worldStore';
@@ -41,13 +42,6 @@ const screen = ref<'start' | 'worlds' | 'library'>('start');
  */
 const LOADING_SCREEN_MS = 1200;
 const loadingScreen = ref(false);
-
-/**
- * The game needs a mouse and a keyboard; on touch-only devices (phones, most tablets) it shows
- * a notice instead, which the player may dismiss. The library works on any device.
- */
-const touchOnly = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-const mobileNoticeDismissed = ref(false);
 
 /** Ruda flashes by nature, so players who asked their browser for less motion are warned once per visit. */
 const motionNoticeDismissed = ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -91,6 +85,9 @@ async function play(): Promise<void> {
 
 /** Shows the loading screen for at least LOADING_SCREEN_MS while the world opens behind it. */
 async function withLoadingScreen(open: () => void): Promise<void> {
+  // A phone's screen is small, so a world opens on the whole of it, without the browser's bars.
+  // This still follows the tap that opened the world closely enough for the browser to allow it.
+  if (phoneUi.value) enterFullscreen();
   loadingScreen.value = true;
   open();
   await new Promise((resolve) => setTimeout(resolve, LOADING_SCREEN_MS));
@@ -249,10 +246,6 @@ function show(stored: StoredWorld, { world, created }: LoadedWorld, restored: bo
     ]"
     cancel="cancel"
     @choose="onRestoreChoice"
-  />
-  <MobileNotice
-    v-if="touchOnly && !mobileNoticeDismissed && screen !== 'library'"
-    @dismiss="mobileNoticeDismissed = true"
   />
   <MotionNotice
     v-if="!motionNoticeDismissed && screen !== 'library'"

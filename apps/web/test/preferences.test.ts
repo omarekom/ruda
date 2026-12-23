@@ -24,12 +24,13 @@ class MemoryStorage implements Storage {
 }
 
 describe('preferences', () => {
-  it('defaults to following the system, no last world and sound on', () => {
+  it('defaults to following the system, no last world, sound on and folded tools', () => {
     expect(readPreferences(new MemoryStorage())).toEqual({
       theme: undefined,
       lastWorld: undefined,
       volume: undefined,
       muted: false,
+      toolsHidden: false,
     });
   });
 
@@ -39,11 +40,13 @@ describe('preferences', () => {
     writePreference('lastWorld', 'w1', storage);
     writePreference('volume', 0.4, storage);
     writePreference('muted', true, storage);
+    writePreference('toolsHidden', true, storage);
     expect(readPreferences(storage)).toEqual({
       theme: 'dark',
       lastWorld: 'w1',
       volume: 0.4,
       muted: true,
+      toolsHidden: true,
     });
     writePreference('muted', false, storage);
     expect(storage.getItem('ruda.muted')).toBeNull();

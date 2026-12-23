@@ -222,15 +222,23 @@ export function drawBlockedGhost(g: CanvasRenderingContext2D, camera: Camera, re
   g.fillRect(...screenRect(camera, rect));
 }
 
-/** The frame of a ghost, so its whole area shows even where it has no blocks. */
+/**
+ * The frame of a ghost, so its whole area shows even where it has no blocks: red where it does
+ * not fit, and green where it fits while it waits to be placed with a button.
+ */
 export function drawGhostFrame(
   g: CanvasRenderingContext2D,
   camera: Camera,
   rect: Rect,
   fits: boolean,
+  waiting: boolean,
 ): void {
   const [left, top, w, h] = screenRect(camera, rect);
-  g.lineWidth = 2;
-  g.strokeStyle = fits ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 80, 80, 0.9)';
+  g.lineWidth = waiting ? 3 : 2;
+  g.strokeStyle = !fits
+    ? 'rgba(255, 80, 80, 0.9)'
+    : waiting
+      ? 'rgba(90, 230, 110, 0.95)'
+      : 'rgba(255, 255, 255, 0.8)';
   g.strokeRect(left + 1, top + 1, w - 2, h - 2);
 }

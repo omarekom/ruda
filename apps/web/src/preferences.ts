@@ -10,6 +10,8 @@ export interface Preferences {
   readonly volume: number | undefined;
   /** Whether the player muted the sound. */
   readonly muted: boolean;
+  /** Whether the player folded away the strip of buttons along the top of a phone. */
+  readonly toolsHidden: boolean;
 }
 
 const KEYS: { readonly [K in keyof Preferences]: string } = {
@@ -17,6 +19,7 @@ const KEYS: { readonly [K in keyof Preferences]: string } = {
   lastWorld: 'ruda.lastWorld',
   volume: 'ruda.volume',
   muted: 'ruda.muted',
+  toolsHidden: 'ruda.toolsHidden',
 };
 
 const THEMES: readonly string[] = ['light', 'dark'] satisfies Theme[];
@@ -48,6 +51,7 @@ export function readPreferences(storage = browserStorage()): Preferences {
     lastWorld: read(storage, KEYS.lastWorld),
     volume: volume >= 0 && volume <= 1 ? volume : undefined,
     muted: read(storage, KEYS.muted) === 'true',
+    toolsHidden: read(storage, KEYS.toolsHidden) === 'true',
   };
 }
 

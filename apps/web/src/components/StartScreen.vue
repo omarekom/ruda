@@ -92,16 +92,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 
 .corner {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
   display: flex;
   gap: 8px;
 }
 
 .bottom-left {
   position: absolute;
-  bottom: 14px;
-  left: 14px;
+  bottom: calc(14px + var(--safe-bottom));
+  left: calc(14px + var(--safe-left));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -144,7 +144,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   gap: 18px;
   box-sizing: border-box;
   height: 100%;
-  padding: 24px;
+  padding: calc(24px + var(--safe-top)) calc(24px + var(--safe-right))
+    calc(24px + var(--safe-bottom)) calc(24px + var(--safe-left));
   pointer-events: none;
 }
 
@@ -182,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 .buttons {
   display: grid;
   gap: 10px;
-  width: min(420px, 90vw);
+  width: min(420px, calc(var(--safe-width) - 48px));
   margin-top: 12px;
 }
 

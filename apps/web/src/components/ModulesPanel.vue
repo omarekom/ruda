@@ -13,8 +13,11 @@ import type { Game } from '../game/game';
 import { refusalNotice } from '../game/refusals';
 import { isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
+import { primeKeyboard } from '../input/keyboardPrime';
+import { phoneUi, touchUi } from '../input/touchUi';
 import { drawWorldPreview } from '../renderer/preview';
 import type { Skin } from '../renderer/skins/skin';
+import PixelIcon from './PixelIcon.vue';
 
 const KEYS: readonly KeyRow[] = [
   ['moduleCards', 'arrows'],
@@ -40,6 +43,12 @@ const detailPreview = useTemplateRef<HTMLCanvasElement>('detailPreview');
 const nameField = useTemplateRef<HTMLInputElement>('nameField');
 
 useKeyHelp(() => KEYS);
+
+/**
+ * On a phone the panel fills the screen and shows one thing at a time: the list of modules,
+ * then, once one is tapped, that module with what can be done with it.
+ */
+const step = ref<'list' | 'detail'>('list');
 
 /** Bumped after a name or a description is saved, so the list shows the world as it is now. */
 const revision = ref(0);
@@ -93,6 +102,7 @@ const nameDraft = ref<string>();
 const nameError = ref<string>();
 
 async function editName(): Promise<void> {
+  if (touchUi.value) primeKeyboard();
   nameDraft.value = selected.value?.name ?? '';
   nameError.value = undefined;
   await nextTick();
@@ -147,6 +157,18 @@ function select(module: number): void {
   draft.value = selected.value?.description ?? '';
 }
 
+/** A tap on a card: on a phone it opens the module; elsewhere it only chooses it. */
+function openCard(module: number): void {
+  select(module);
+  if (phoneUi.value) step.value = 'detail';
+}
+
+function backToList(): void {
+  saveName();
+  saveDraft();
+  step.value = 'list';
+}
+
 function close(): void {
   saveName();
   saveDraft();
@@ -182,6 +204,7 @@ function dissolveModule(module: number): void {
   const index = modules.value.findIndex(({ id }) => id === module);
   if (!props.game.dissolveModule(module)) return;
   revision.value++;
+  step.value = 'list';
   const next = modules.value[Math.min(index, modules.value.length - 1)];
   selectedId.value = next?.id;
   if (next) emit('choose', next.id);
@@ -204,10 +227,16 @@ function drawPreview(canvas: HTMLCanvasElement, module: number): void {
   });
 }
 
-watch(selectedId, async (module) => {
+async function drawDetail(): Promise<void> {
   await nextTick();
-  if (detailPreview.value && module !== undefined) drawPreview(detailPreview.value, module);
-});
+  if (detailPreview.value && selectedId.value !== undefined) {
+    drawPreview(detailPreview.value, selectedId.value);
+  }
+}
+
+// The preview takes its size from the page, so it is drawn once it is shown.
+watch(selectedId, drawDetail);
+watch(step, drawDetail);
 
 function cards(): HTMLElement[] {
   return [...(panel.value?.querySelectorAll<HTMLElement>('.card') ?? [])];
@@ -281,16 +310,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 </script>
 
 <template>
-  <div class="shade" @click.self="close">
-    <section ref="panel" class="panel" role="dialog" :aria-label="t('modules.title')">
-      <h1>{{ t('modules.title') }}</h1>
+  <div class="shade" :class="{ phone: phoneUi }" @click.self="close">
+    <section
+      ref="panel"
+      class="panel"
+      :class="{ phone: phoneUi, detailed: step === 'detail' }"
+      role="dialog"
+      :aria-label="t('modules.title')"
+    >
+      <!-- On a phone, Done is always at hand at the top, and Back leads from a module to the list. -->
+      <header v-if="phoneUi" class="phone-head">
+        <button
+          v-if="step === 'detail'"
+          type="button"
+          class="blocky-button back"
+          @click="backToList"
+        >
+          <PixelIcon class="back-icon" name="back" />
+          {{ t('modules.title') }}
+        </button>
+        <h1 v-else>{{ t('modules.title') }}</h1>
+        <button type="button" class="blocky-button" @click="close">
+          {{ t('modules.done') }}
+        </button>
+      </header>
+      <h1 v-else>{{ t('modules.title') }}</h1>
 
       <div v-if="modules.length === 0" class="empty">
         <p>{{ t('modules.empty') }}</p>
-        <p class="hint">{{ t('modules.how') }}</p>
+        <p class="hint">{{ t(touchUi ? 'modules.howTouch' : 'modules.how') }}</p>
       </div>
       <div v-else class="body blocky-scroll">
-        <ul class="grid blocky-scroll">
+        <ul v-show="!phoneUi || step === 'list'" class="grid blocky-scroll">
           <li v-for="module in modules" :key="module.id">
             <button
               type="button"
@@ -298,7 +349,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
               :class="{ selected: module.id === selectedId }"
               :aria-pressed="module.id === selectedId"
               @focus="select(module.id)"
-              @click="select(module.id)"
+              @click="openCard(module.id)"
               @dblclick="hold(module.id)"
             >
               <canvas class="thumb" :data-preview="module.id" />
@@ -310,7 +361,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
           </li>
         </ul>
 
-        <div v-if="selected" class="detail blocky-scroll">
+        <div v-if="selected" v-show="!phoneUi || step === 'detail'" class="detail blocky-scroll">
           <canvas ref="detailPreview" class="large" />
           <template v-if="nameDraft !== undefined">
             <input
@@ -350,7 +401,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
         </div>
       </div>
 
-      <footer>
+      <footer v-if="!phoneUi || step === 'detail'">
         <template v-if="selected">
           <button type="button" class="blocky-button" @click="hold(selected.id)">
             {{ t('modules.place') }}
@@ -386,9 +437,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
             </button>
           </span>
         </template>
-        <button type="button" class="blocky-button done" @click="close">
+        <button v-if="!phoneUi" type="button" class="blocky-button done" @click="close">
           {{ t('modules.done') }}
         </button>
+        <!-- Without hover the tooltips are not seen, so a phone says why a button is greyed out. -->
+        <p v-if="phoneUi && selected" class="reason">
+          {{
+            selected.uses > 0
+              ? t('modules.dissolveUsed', { count: selected.uses })
+              : t('modules.noUses')
+          }}
+        </p>
       </footer>
     </section>
   </div>
@@ -400,6 +459,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   inset: 0;
   display: grid;
   place-items: center;
+  box-sizing: border-box;
+  padding: var(--safe-padding);
   background: rgba(0, 0, 0, 0.55);
   font-family: var(--font-retro);
 }
@@ -411,8 +472,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   box-sizing: border-box;
-  width: min(1040px, 94vw);
-  max-height: calc(100vh - 170px);
+  width: min(1040px, calc(var(--safe-width) - 24px));
+  max-height: calc(var(--safe-height) - 170px);
   padding: 16px 22px 18px;
   border: 4px solid #000;
   background: #2b2c31;
@@ -670,6 +731,92 @@ footer .done {
   margin: 4px 0 0;
   color: #aaa;
   font-size: 18px;
+}
+
+/*
+ * On a phone the panel fills the screen: the list of modules in two columns, or one module
+ * with its actions in a grid under it, Place across the whole width.
+ */
+.shade.phone {
+  place-items: stretch;
+  padding: 0;
+}
+
+/* It reaches under the notch and the home indicator, its content clear of them. */
+.panel.phone {
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right))
+    calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  border: none;
+  box-shadow: none;
+}
+
+.phone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.phone-head h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.phone-head .blocky-button {
+  padding: 4px 14px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.back-icon {
+  font-size: 20px;
+}
+
+.phone .grid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.phone .large {
+  height: 200px;
+}
+
+.phone footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.phone footer .blocky-button {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 24px;
+}
+
+.phone footer > .blocky-button:first-child {
+  grid-column: 1 / -1;
+}
+
+.phone footer .tip-above {
+  display: block;
+}
+
+.reason {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #aaa;
+  font-size: 18px;
+  text-align: center;
 }
 
 /* One column on a narrow screen: the list and the chosen module scroll together. */

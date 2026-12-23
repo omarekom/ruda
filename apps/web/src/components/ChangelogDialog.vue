@@ -88,6 +88,37 @@ const CHIP: PixelArtImage = {
   ],
 };
 
+/** A phone with a wire to a lit lamp on its screen, for the touch screens of 1.4. */
+const PHONE: PixelArtImage = {
+  palette: {
+    '#': '#1a1a1a',
+    R: '#ff5a4a',
+    b: '#2a2c31',
+    l: '#bcbcbc',
+    m: '#8c8c8c',
+    n: '#5c5c5c',
+    y: '#ffd54a',
+  },
+  rows: [
+    '...##########...',
+    '...#llllllll#...',
+    '...#lbbbbbbl#...',
+    '...#lbbbbbbl#...',
+    '...#lbbbyybl#...',
+    '...#lbbbyybl#...',
+    '...#lbbbbRbl#...',
+    '...#lbbbbRbl#...',
+    '...#lbRRRRbl#...',
+    '...#lbRbbbbl#...',
+    '...#lbRbbbbl#...',
+    '...#lbbbbbbl#...',
+    '...#lbbbbbbl#...',
+    '...#llllllll#...',
+    '...#mmmnnmmm#...',
+    '...##########...',
+  ],
+};
+
 const ICON_SIZE = 64;
 
 /** Every minor version gets an icon for its main feature; 1.0 shows the power block. */
@@ -96,6 +127,7 @@ const VERSION_ICONS: Readonly<Record<string, VersionIcon>> = {
   v1_1: { art: SPEECH_BUBBLE },
   v1_2: { art: SPEAKER },
   v1_3: { art: CHIP },
+  v1_4: { art: PHONE },
 };
 
 const emit = defineEmits<{ done: [] }>();
@@ -173,8 +205,11 @@ function onCancel(event: Event): void {
 }
 
 .changelog {
-  width: min(640px, 92vw);
-  max-height: 80vh;
+  box-sizing: border-box;
+  /* The title shrinks to fit a narrow phone. */
+  container-type: inline-size;
+  width: min(640px, calc(var(--safe-width) - 32px));
+  max-height: calc(var(--safe-height) * 0.8);
   padding: 22px 26px;
   border: 3px solid #000;
   border-radius: 0;
@@ -198,7 +233,7 @@ function onCancel(event: Event): void {
 h1 {
   margin: 0 0 12px;
   color: #ff3b2f;
-  font: 48px var(--font-pixel);
+  font: min(48px, 14cqi) var(--font-pixel);
   text-shadow: 4px 4px #5c1410;
 }
 

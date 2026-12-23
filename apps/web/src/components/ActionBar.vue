@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { AreaCommandName, HotbarState } from '../game/hotbar';
 import { keyLabel } from '../input/keyHelp';
+import { phoneUi, sideUi, touchUi } from '../input/touchUi';
 import PixelIcon, { type IconName } from './PixelIcon.vue';
 
 const props = defineProps<{ state: HotbarState }>();
@@ -27,6 +28,9 @@ interface Action {
   readonly apart?: boolean;
 }
 
+/** How many actions fit side by side on a phone; more wrap into a second row. */
+const PHONE_COLUMNS = 4;
+
 const SELECTION_COMMANDS: readonly [AreaCommandName, IconName, string][] = [
   ['copy', 'copy', 'Ctrl+C'],
   ['cut', 'cut', 'Ctrl+X'],
@@ -36,18 +40,21 @@ const SELECTION_COMMANDS: readonly [AreaCommandName, IconName, string][] = [
   ['delete', 'delete', 'delete'],
 ];
 
-/** With something in hand, only what can be done with it; otherwise the commands on the selection. */
+/**
+ * With something in hand, only what can be done with it; otherwise the commands on the
+ * selection. The mouse places with a click, so Place is only a hint there; on a touch screen
+ * the world moves under what is in hand, and Place is a button.
+ */
 const actions = computed<readonly Action[]>(() => {
   const holding = props.state.holding;
   if (holding) {
+    // By touch a module is placed once, as a paste is; with the mouse it stays in hand.
+    const copies = holding === 'module' && !touchUi.value;
+    const label = t(copies ? 'actionBar.placeCopies' : 'actionBar.place');
     return [
-      {
-        id: 'place',
-        icon: 'place',
-        label: t(holding === 'module' ? 'actionBar.placeCopies' : 'actionBar.place'),
-        keys: keyLabel(t, 'leftClick'),
-        hintOnly: true,
-      },
+      touchUi.value
+        ? { id: 'place', icon: 'place', label, keys: '', command: 'place' }
+        : { id: 'place', icon: 'place', label, keys: keyLabel(t, 'leftClick'), hintOnly: true },
       { id: 'rotate', icon: 'rotate', label: t('actionBar.rotate'), keys: 'R', command: 'rotate' },
       { id: 'cancel', icon: 'deselect', label: t('actionBar.letGo'), keys: 'Esc', apart: true },
     ];
@@ -83,12 +90,17 @@ function run(action: Action): void {
 </script>
 
 <template>
-  <nav class="bar blocky-panel" :aria-label="t('actionBar.label')">
+  <nav
+    class="bar blocky-panel"
+    :class="{ phone: phoneUi, side: sideUi }"
+    :style="{ '--columns': Math.min(actions.length, PHONE_COLUMNS) }"
+    :aria-label="t('actionBar.label')"
+  >
     <template v-for="action in actions" :key="action.id">
       <div v-if="action.hintOnly" class="action hint" :class="{ apart: action.apart }">
         <PixelIcon class="icon" :name="action.icon" />
         <span class="name">{{ action.label }}</span>
-        <kbd class="key">{{ action.keys }}</kbd>
+        <kbd v-if="!touchUi" class="key">{{ action.keys }}</kbd>
       </div>
       <button
         v-else
@@ -101,7 +113,7 @@ function run(action: Action): void {
       >
         <PixelIcon class="icon" :name="action.icon" />
         <span class="name">{{ action.label }}</span>
-        <kbd class="key">{{ action.keys }}</kbd>
+        <kbd v-if="!touchUi" class="key">{{ action.keys }}</kbd>
       </button>
     </template>
   </nav>
@@ -130,10 +142,49 @@ function run(action: Action): void {
   cursor: pointer;
 }
 
-.action:hover,
+@media (hover: hover) {
+  .action:hover {
+    background: #3a3b42;
+  }
+}
+
 .action:focus-visible {
   background: #3a3b42;
   outline: none;
+}
+
+/* On a phone the actions wrap into rows as tall as the hotbar's, filling the screen's width. */
+.bar.phone {
+  --slot: min(84px, calc((100vw - 40px) / 4));
+
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--slot));
+}
+
+.phone .action {
+  width: var(--slot);
+  min-width: 0;
+  height: min(56px, calc((100vw - 48px) / 6));
+  padding: 2px;
+}
+
+.phone .apart {
+  margin-left: 0;
+}
+
+/* On a phone on its side, two columns of actions along the left edge. */
+.bar.side {
+  --slot: 84px;
+
+  grid-template-columns: repeat(2, var(--slot));
+}
+
+.side .action {
+  height: min(56px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 48px) / 4));
+}
+
+.phone .name {
+  font-size: 17px;
 }
 
 .apart {
@@ -163,8 +214,10 @@ function run(action: Action): void {
   cursor: default;
 }
 
-.hint:hover {
-  background: none;
+@media (hover: hover) {
+  .hint:hover {
+    background: none;
+  }
 }
 
 .unavailable,
@@ -173,7 +226,9 @@ function run(action: Action): void {
   cursor: default;
 }
 
-.unavailable:hover {
-  background: #26272c;
+@media (hover: hover) {
+  .unavailable:hover {
+    background: #26272c;
+  }
 }
 </style>

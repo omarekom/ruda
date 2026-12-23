@@ -15,7 +15,11 @@ const REPOSITORY_URL = 'https://github.com/omarekom/ruda';
 /** Made from the last commit by `pnpm build` (scripts/sourceZip.ts); the dev server makes it on demand. */
 const SOURCE_ARCHIVE = `ruda_v${APP_VERSION}.zip`;
 
-onMounted(() => dialog.value?.showModal());
+onMounted(() => {
+  dialog.value?.showModal();
+  // On a low screen the text scrolls; it starts at the title, not at the focused Done button.
+  dialog.value?.scrollTo(0, 0);
+});
 
 function onCancel(event: Event): void {
   event.preventDefault();
@@ -35,27 +39,18 @@ function onCancel(event: Event): void {
     <p>{{ t('about.description') }}</p>
     <p class="disclaimer">{{ t('about.disclaimer') }}</p>
     <p class="disclaimer">{{ t('about.madeWithClaude') }}</p>
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{{ t('about.contact') }}</th>
-          <th scope="col" colspan="2" class="source">{{ t('about.source') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>
-            <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
-          </td>
-          <td class="source">
-            <a :href="REPOSITORY_URL" target="_blank" rel="noopener">{{ t('about.repository') }}</a>
-          </td>
-          <td class="source">
-            <a :href="SOURCE_ARCHIVE" download>{{ t('about.download') }}</a>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- Side by side, or one above the other where they do not fit. -->
+    <div class="links">
+      <section class="contact">
+        <h2>{{ t('about.contact') }}</h2>
+        <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
+      </section>
+      <section class="source">
+        <h2>{{ t('about.source') }}</h2>
+        <a :href="REPOSITORY_URL" target="_blank" rel="noopener">{{ t('about.repository') }}</a>
+        <a :href="SOURCE_ARCHIVE" download>{{ t('about.download') }}</a>
+      </section>
+    </div>
     <button type="button" class="blocky-button" autofocus @click="emit('done')">
       {{ t('about.done') }}
     </button>
@@ -64,7 +59,9 @@ function onCancel(event: Event): void {
 
 <style scoped>
 .about {
-  width: min(640px, 92vw);
+  box-sizing: border-box;
+  width: min(640px, calc(var(--safe-width) - 32px));
+  max-height: calc(var(--safe-height) - 32px);
   padding: 22px 26px;
   border: 3px solid #000;
   border-radius: 0;
@@ -95,31 +92,57 @@ p {
   font-size: 22px;
 }
 
-table {
-  width: 100%;
+.links {
+  display: flex;
+  flex-wrap: wrap;
   margin: 18px 0;
-  border-collapse: collapse;
 }
 
-th,
-td {
-  padding: 4px 16px 4px 0;
-  text-align: left;
+/* The contact takes what the source leaves, so the line under the headings runs unbroken. */
+.contact {
+  flex: 1 0 auto;
 }
 
-/* The source columns hug the right edge; the contact column takes the rest. */
+/* The source hugs the right edge. */
 .source {
-  width: 1%;
-  padding-right: 0;
-  padding-left: 16px;
+  flex: 1 0 auto;
   text-align: right;
+}
+
+.contact + .source h2 {
+  padding-left: 16px;
+}
+
+h2 {
+  margin: 0 0 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ffe14d;
+  font: inherit;
+}
+
+.links a {
   white-space: nowrap;
 }
 
-th {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-  color: #ffe14d;
-  font-weight: normal;
+/* On a phone they stand one above the other. */
+@media (max-width: 479px) {
+  .links {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .source {
+    text-align: left;
+  }
+
+  .contact + .source h2 {
+    padding-left: 0;
+  }
+}
+
+.source a + a {
+  margin-left: 16px;
 }
 
 a {

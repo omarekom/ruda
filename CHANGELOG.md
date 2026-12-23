@@ -2,6 +2,13 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## 1.4 – Touch update (2026-12-23)
+
+- Touch screens: Ruda plays on phones and tablets. Tap to place or use a block, hold to break it (or to write a label on an empty cell), drag to move the view and pinch to zoom. A label button writes a label with the next tap, also over a block. A module in hand is placed once, like a paste. Tapping the held block's slot again turns it. A Select slot in the hotbar selects areas; a paste or module in hand waits in the middle of the view, green where it fits, until Place. Undo and redo buttons in the corner, Save and Show whole world in the pause menu, and Controls lists the gestures. On a phone the hotbar is a drawer on the bottom edge that can be slid out of the way, the drawer follows a finger, the corner buttons are a strip along the top edge folded by its arrow (on its side the hotbar moves to the left edge and the strip to the right one), a world opens on the full screen (or, on an iPhone, the menu says how to add Ruda to the Home Screen), nothing hides under the notch or the browser bars, and the modules panel fills the screen, a list first and then the module tapped. The notice that Ruda needs a mouse and a keyboard is gone.
+- Clicking the hotbar slot already chosen turns its block, as `R` does.
+- Without a cursor over the world, a paste waits in the middle of the view above the hotbar rather than of the whole screen.
+- The start screen says "Now Touchable!".
+
 ## 1.3 – Modular update (2026-12-03)
 
 - Selecting with Shift + drag, with no mode to switch: drag the selection to move it, drag its edges to resize it, and copy, cut, paste, rotate or delete it with Ctrl+C, Ctrl+X, Ctrl+V, `R` and Delete. While something is selected or in hand, the hotbar slides away and an action bar shows what can be done, with its keys. Pasted areas follow the cursor as a ghost, red where they don't fit. The clipboard works across worlds.

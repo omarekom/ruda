@@ -68,6 +68,7 @@ interface Hold {
  * pans, the wheel zooms. Holding the left button still writes a label. With Shift held the
  * left button selects areas instead, and while one is selected or something is in hand it
  * moves, resizes and places them. The keyboard aliases (Space, Delete) click at the cursor.
+ * Fingers and pens are left to TouchInput.
  */
 export class PointerInput {
   private cursor: [number, number] | undefined;
@@ -242,6 +243,7 @@ export class PointerInput {
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
     this.cursor = [event.offsetX, event.offsetY];
     const fresh = event.shiftKey || this.actions.selectArmed();
     if (event.button === LEFT && (fresh || this.actions.selecting())) {
@@ -274,6 +276,7 @@ export class PointerInput {
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
     const previous = this.cursor;
     this.cursor = [event.offsetX, event.offsetY];
     if (this.panning && previous) {
@@ -289,6 +292,7 @@ export class PointerInput {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
     if (event.button === LEFT && this.selecting) {
       this.selecting = false;
       this.actions.areaRelease();
@@ -300,7 +304,8 @@ export class PointerInput {
     }
   };
 
-  private readonly onPointerLeave = (): void => {
+  private readonly onPointerLeave = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
     this.cursor = undefined;
   };
 

@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Ruda",
+  "short_name": "Ruda",
+  "description": "A 2D redstone simulator. Build logic circuits, clocks and pistons on an endless canvas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#1d1f24",
+  "theme_color": "#1d1f24",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

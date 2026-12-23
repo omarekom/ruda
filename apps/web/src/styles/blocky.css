@@ -15,13 +15,22 @@
   cursor: pointer;
 }
 
-.blocky-button:hover:not(:disabled),
 .blocky-button:focus-visible {
   background: #7b85c6;
   box-shadow:
     inset -3px -3px 0 #4a528a,
     inset 3px 3px 0 #a9b1ee;
   outline: none;
+}
+
+/* Only where there is a real hover: on a touch screen it would stick to the last button tapped. */
+@media (hover: hover) {
+  .blocky-button:hover:not(:disabled) {
+    background: #7b85c6;
+    box-shadow:
+      inset -3px -3px 0 #4a528a,
+      inset 3px 3px 0 #a9b1ee;
+  }
 }
 
 /* A text field being typed in: the buttons' blue instead of the browser's focus ring. */
@@ -98,6 +107,16 @@
   text-shadow: none;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/*
+ * A touch screen has no hover, and a tap would leave the tooltip stuck open. Important, as
+ * some components style their tooltips more specifically.
+ */
+@media (hover: none) {
+  [data-tip]:not(:focus-visible):hover::after {
+    content: none !important;
+  }
 }
 
 /* For elements near the bottom of the screen: the tooltip opens above instead. */

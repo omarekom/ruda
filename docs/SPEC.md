@@ -18,7 +18,7 @@ World and camera
 
 Editing
 
-- Hotbar ("inventory") at the bottom, every block shown switched on (lever flipped, torch lit, button pressed, wire and delayer powered, lamp lit) so the red stands out; slots selected with number keys (1–9, and 0 for the tenth slot) or clicking. The order follows a circuit's signal: inputs, wiring, logic, outputs, then building: 1 lever, 2 button, 3 power block, 4 wire, 5 crossing, 6 torch, 7 delayer, 8 lamp, 9 piston, 0 stone.
+- Hotbar ("inventory") at the bottom, every block shown switched on (lever flipped, torch lit, button pressed, wire and delayer powered, lamp lit) so the red stands out; slots selected with number keys (1–9, and 0 for the tenth slot) or clicking. Clicking the slot already chosen turns its block, as `R` does. The order follows a circuit's signal: inputs, wiring, logic, outputs, then building: 1 lever, 2 button, 3 power block, 4 wire, 5 crossing, 6 torch, 7 delayer, 8 lamp, 9 piston, 0 stone.
 - Left mouse button places the selected block, right mouse button breaks the block under the cursor. Blocks are placed only into empty cells; nothing is replaced.
 - `R` rotates the held block. Holding the left mouse button and dragging also rotates it toward the drag direction.
 - Left-clicking a lever toggles it (and presses a button or cycles a delayer's delay).
@@ -106,7 +106,7 @@ The game
 - Opening a world shows a loading screen once it is sure to open: questions (restoring unsaved changes, updating an older world) and errors (a world that cannot be read, shown in a dialog) come first, without it. The loading screen: a plain dark backdrop, "Loading world", playful status lines and a filling bar. It stays up for at least 1.2 s on purpose, as part of the game feel, so no menu flashes by on the way in.
 - **Block look (Workshop)**: 16×16 Minecraft-like textures seen from straight above. Solid blocks (stone, power blocks, lamps, pistons) have a dark pixel outline, a bevel and a shadow. The lever is a slide switch: a stone plate with a wooden slider, at the bottom when off and at the top when on, where the open slot behind it glows red. The piston is kept plain: a grey body with a groove the metal rod slides in and a wooden face plate at the front. Extending, the plate and the rod slide out together over one tick, smoothly (slow at both ends), as do the blocks it pushes; the rod always comes from inside the body, through the empty socket the plate leaves, and stays joined to the plate. Retracting is the same in reverse. Light glows on the floor: yellow around lit lamps, red around power blocks and other powered parts. Zoomed out, blocks and floor blend smoothly into their average colours, with no shimmering or moiré. The same look is used by the hotbar, world thumbnails, library previews and the start screen.
 - **Light and dark**: in light, a bright, warm floor of smooth stone slabs; in dark, the same slabs at night, where the light pools stand out. One button shows the other variant and switches to it; the world fades smoothly from one to the other. The variant follows the system; a choice that differs from the system is remembered, and choosing the system's variant again forgets it. Menus, dialogs and the loading screen are dark in both.
-- On touch-only devices (phones, most tablets) the game shows a notice instead: it needs a mouse and a keyboard, and touch support comes later. A small "Continue anyway" dismisses it until the page is reloaded. The library opens on any device.
+- Phones and tablets are played by touch (see Touch screens).
 - When the browser asks for reduced motion (`prefers-reduced-motion`), a notice warns up front that Ruda contains flashing; "I understand" dismisses it until the page is reloaded.
 - Dialogs (unsaved changes, delete) use the blocky look. A dialog about a file or world names it in quotes above its message, so it is clear what it is about. Text fields being typed in (world names, labels, search) are framed in the buttons' blue, with a matching text selection. Text in menus is large, for easy reading.
 
@@ -180,6 +180,41 @@ Modules
 - In debug mode the information text also shows the size and corner of the selection and the module the cell under the cursor belongs to (name, number, source or copy).
 - Worlds with modules are saved in file version 3; older worlds open as before. Opening a world brings every copy in step with its source, in case the file was damaged or edited by hand; copies of sources with pistons are left as saved, since their pistons may have moved blocks.
 
+## Touch screens
+
+Phones and tablets are played with fingers, with everything the mouse and the keyboard do within reach. Fingers (and pens) work on any device; what the interface shows follows the main way of pointing (`pointer: coarse`): on a touch screen it shows buttons for what keys do elsewhere and leaves out key hints.
+
+The world
+
+- A tap places the held block, or flips a lever, presses a button or changes a delayer's delay. The block goes down when the finger lifts, only if it stayed still, so starting to drag places nothing.
+- Holding a finger still for half a second (a ring fills meanwhile, shown only after a moment) breaks the block under it. Where there is no block it writes a label, or edits the label there, once the finger lifts (the ring stays full until then; only a field opened by the lift may bring up the on-screen keyboard); emptying its text removes it. Where the device can, it buzzes briefly once the hold has done its job.
+- The **label tool** (a button in the corner) is the plain way to labels: tapped, it lights up, a message says "Tap a cell to write a label, or a label to edit it, even over a block", and the next tap writes a label there or edits the one there, also over a block. It turns off once used, and with a hotbar slot or the Select slot.
+- One finger drags the view; two fingers zoom and drag it. There is no cursor, so no cell is highlighted and the view does not scroll from the screen's edges.
+- A double tap on a module copy brings its template into view, as a double-click does.
+- Turning the held block: tapping its slot again. While a rotatable block is held, its slot's frame has arrowheads on two corners, as if it spun.
+- Typing a label, the view moves its cell into the top quarter of the part of the screen the interface leaves clear first, so the on-screen keyboard does not cover it; the keyboard's Enter key says Done. A label starting in the right part of that clear part is brought to its left third first, so it has room to grow, and one under the strip or the drawer is brought out from under it; the field never runs past the screen's right edge or under the strip there (a longer text scrolls inside it), and the page never jumps or zooms in to it.
+
+Selecting
+
+- A **Select** slot at the end of the hotbar, set apart from the blocks, does what `Q` does: tapped, it is framed in blue and the next drag on the world selects a rectangle (a tap selects one cell or a whole module copy).
+- With something selected, a finger on the selection moves it and a finger on its edges or corners resizes it; the edges can be grabbed from further away than with the mouse. A tap outside the selection lets go of it, and a drag outside it moves the view. Holding a finger outside the selection does nothing.
+- A paste or a module in hand stays fixed in the middle of the view above the hotbar while the world is dragged under it. Its frame is green where it fits and red where it does not, and **Place** on the action bar puts it down (greyed out where it does not fit; a tap on it then says "Doesn't fit here"). A module is placed once too, as a paste is, and the copy becomes the selection: left in hand, its ghost would wait on the copy just placed, red, and leave the player wondering. Another copy is Copy and Paste of the selected one.
+
+The interface
+
+- Debug mode is not offered: the pause menu has no button for it, and Controls does not list it. In its place the menu has **Full screen** (Leave full screen while on it); see Full screen below.
+- The corner gains **Undo** and **Redo** buttons and the label tool, before the modules button. On a phone all of them (Undo, Redo, the label tool, modules, mute, light/dark and the menu button) are a strip along the top edge (along the right edge with the phone on its side). An ear with an arrow hangs from the middle of the strip; tapping it folds the strip away but for the ear, and tapping it again brings it back. Tapping is the main way, but the strip and its ear can also be dragged, as the hotbar's drawer can. It stays open while the world is used (undo is often pressed a few times in a row), and whether it is folded is remembered. The pause menu gains **Save** and **Show whole world**.
+- The hotbar shows the Select slot; the action bar shows no keys, and Place is a button there. On a phone (a touch screen narrower than 600 px or lower than 500 px) the hotbar and the action bar lie on the bottom edge as a drawer: the blocks in two rows of large slots with the Select slot beside them as tall as both, the actions in rows of at most four. A finger can grab the drawer anywhere (its ear has grip lines) and slide it down and up; it follows the finger and, let go, settles down or up the way the finger was moving (back where it was after a short slide, and at the nearer end if the finger turned back). Down, it is hidden below the screen but for the ear, out of which the block in hand slides; tapping the ear also hides it and brings it back. With the phone on its side the drawer lies on the left edge instead, the blocks in two columns with the Select slot below them as wide as both, the actions in two columns; it slides left and right, its ear on its right side. It stays where it is left, but comes back by itself when an area is selected or something is taken in hand, since the action bar is needed then.
+- Controls lists the gestures and buttons instead of keys, each with its picture (a finger's mark, or the button's icon), stacked beside the action on a solid backdrop. In Worlds the rename, export and delete buttons are always shown on the cards, the line of keys under them is left out, the search field leaves out its key, and on a narrow screen it gets a row of its own under Back and Import. The modules panel's hint says how to make a module by touch.
+- On a phone the modules panel fills the screen and shows one thing at a time: first the modules as cards in two columns, with Done at the top; tapping a card opens that module, with Back to the list and Done at the top, its preview, name (tapped to rename), size, uses and description, and under them Place across the width, then Show template, Show uses and Dissolve, with a line saying why a greyed-out one cannot be used. Dissolving goes back to the list.
+- Tooltips and hover highlights show only where there is a real hover, so a tap does not leave them stuck. The page itself does not zoom or pull to refresh.
+- The page fills the whole screen, under a phone's notch, status bar and home indicator, and its height follows what is in view between the browser's bars. Everything that must be seen or touched keeps clear of the notch and the bars: the strip and the drawer reach to the screen's edge with their buttons and slots inside the safe part, folded, their ears still reach the edge with what is on them inside the safe part, and every screen, panel and dialog is laid out on that part.
+
+Full screen
+
+- On a phone, opening a world (Play, a world in Worlds) puts the page on the whole screen, without the browser's bars, where the browser can do that. Leaving it (the system's back) is the player's choice; the pause menu's Full screen brings it back, and Leave full screen leaves it. Tablets have the same button but do not enter the full screen by themselves; a mouse and a keyboard have none (F11 does it).
+- Safari on the iPhone cannot put a page on the whole screen: there Full screen says to add Ruda to the Home Screen (Share, then Add to Home Screen) and to open it from there. Ruda has a web app manifest, so added to the home screen of any phone it opens as an app on the whole screen, and the menu then has no Full screen button.
+
 ## Debug mode
 
 Extra information and control over time, for understanding and testing circuits. It keeps the game's look for buttons and titles, but shows its data in a monospace font, which reads much better than the pixel font.
@@ -237,7 +272,7 @@ Ideas, not committed:
 - Observer, comparator and other components. (mby not needed)
 - Multiplayer: one client hosts, others join (see ARCHITECTURE.md).
 - Fully playable with only a keyboard or only a mouse (the default is both together).
-- Mobile / touch support.
+- Debug mode on touch screens (switched off there for now: its panels and time controls do not fit a phone).
 - Simulation in a Web Worker.
 - Running worlds headless from a file (CLI / library use).
 - A 3D flat world, multiplayer included, controlled like Minecraft (first-person movement and building).
