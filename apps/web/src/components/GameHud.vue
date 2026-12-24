@@ -611,6 +611,11 @@ watch(
   padding: calc(11px + var(--ear-growth)) 0 8px;
   border-top: none;
   border-radius: 0;
+  /* Folded, it lies on the screen's edge, where the panel's inner line would end it. */
+  box-shadow:
+    inset 2px 0 #555,
+    inset -2px 0 #555,
+    inset 0 -2px #555;
   color: #ddd;
   font-size: 22px;
   touch-action: none;
@@ -630,6 +635,10 @@ watch(
   padding: 0 calc(11px + var(--ear-growth)) 0 8px;
   border-top: 3px solid #000;
   border-right: none;
+  box-shadow:
+    inset 2px 0 #555,
+    inset 0 2px #555,
+    inset 0 -2px #555;
   translate: var(--strip-offset) -50%;
 }
 
@@ -737,8 +746,17 @@ watch(
   transition: transform var(--strip-motion);
 }
 
+/*
+ * The bars lie on the screen's edge with no border there, so their dark background seems to go
+ * on past it, under the home indicator.
+ */
 .drawer .docked {
   padding-bottom: calc(4px + var(--safe-bottom));
+  border-bottom: none;
+  box-shadow:
+    inset 2px 0 #555,
+    inset -2px 0 #555,
+    inset 0 2px #555;
 }
 
 /* On its side, the drawer lies on the left edge, and the bars swap sideways. */
@@ -754,6 +772,12 @@ watch(
 .side .drawer .docked {
   padding-bottom: 4px;
   padding-left: calc(4px + var(--safe-left));
+  border-bottom: 3px solid #000;
+  border-left: none;
+  box-shadow:
+    inset -2px 0 #555,
+    inset 0 2px #555,
+    inset 0 -2px #555;
 }
 
 .side .docked.away {
@@ -799,6 +823,10 @@ watch(
   padding: 5px 10px calc(6px + var(--ear-growth));
   border-bottom: none;
   border-radius: 0;
+  box-shadow:
+    inset 2px 0 #555,
+    inset -2px 0 #555,
+    inset 0 2px #555;
   translate: -50% 0;
   cursor: pointer;
   transition:
@@ -821,6 +849,10 @@ watch(
   padding: 10px 6px 10px calc(5px + var(--ear-growth));
   border-bottom: 3px solid #000;
   border-left: none;
+  box-shadow:
+    inset -2px 0 #555,
+    inset 0 2px #555,
+    inset 0 -2px #555;
   translate: 0 -50%;
   transition:
     left var(--strip-motion),
