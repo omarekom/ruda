@@ -56,6 +56,7 @@ const KEY_SECTIONS: readonly Section[] = [
       ['break', 'rightClick', 'delete'],
       ['turn', 'R'],
       ['aim', 'leftDrag'],
+      ['wireLine', 'leftDrag'],
       ['label', 'T', 'leftHold'],
     ],
   ],

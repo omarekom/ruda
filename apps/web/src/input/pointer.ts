@@ -1,5 +1,6 @@
-import { Direction, isRotatable, type Command } from '@ruda/core';
+import { Direction, isRotatable, type Block, type Command, type PlacedBlock } from '@ruda/core';
 import { heldBlock, selectedType, type HotbarState } from '../game/hotbar';
+import { lineCells, lineCommand } from '../game/wireLine';
 import { MIN_EDIT_CELL_SIZE, type Camera } from '../renderer/camera';
 import type { Overlay } from '../renderer/renderer';
 
@@ -24,6 +25,8 @@ export interface PointerActions {
   /** Applies a command; false if it changed nothing. */
   readonly execute: (command: Command) => boolean;
   readonly isInteractiveAt: (x: number, y: number) => boolean;
+  /** Whether the block could be placed in the cell: it is free and not locked. */
+  readonly canPlaceAt: (x: number, y: number, block: Block) => boolean;
   /** Breaks whatever is under the screen point (CSS px on the canvas). */
   readonly destroyAt: (sx: number, sy: number) => void;
   /**
@@ -63,8 +66,8 @@ interface Hold {
 }
 
 /**
- * Mouse controls on the world canvas: the left button places (dragging sets the facing) or
- * interacts with a block (lever, button, delayer), the right button breaks, the middle button
+ * Mouse controls on the world canvas: the left button places (dragging sets the facing, or
+ * draws a line of wire) or interacts with a block (lever, button, delayer), the right button breaks, the middle button
  * pans, the wheel zooms. Holding the left button still writes a label. With Shift held the
  * left button selects areas instead, and while one is selected or something is in hand it
  * moves, resizes and places them. The keyboard aliases (Space, Delete) click at the cursor.
@@ -142,12 +145,29 @@ export class PointerInput {
   }
 
   overlay(): Overlay {
-    const ghost = this.placing && { ...this.placing, block: heldBlock(this.hotbar) };
-    return {
-      hover: this.focusedCell(),
-      ghost,
-      hold: this.holdShown(),
-    };
+    return { hover: this.focusedCell(), ghosts: this.ghosts(), hold: this.holdShown() };
+  }
+
+  /** The held block where releasing the button places it: in the pressed cell, or a line. */
+  private ghosts(): PlacedBlock[] {
+    if (!this.placing) return [];
+    const block = heldBlock(this.hotbar);
+    const line = this.line();
+    if (!line) return [[this.placing.x, this.placing.y, block]];
+    return line.map(([x, y]) => [x, y, block]);
+  }
+
+  /**
+   * With a wire in hand, dragging out of the pressed cell draws a straight line of wire up to
+   * the cursor's row or column; undefined while the cursor is in the pressed cell.
+   */
+  private line(): (readonly [number, number])[] | undefined {
+    const cell = this.focusedCell();
+    if (!this.placing || !cell || selectedType(this.hotbar) !== 'wire') return undefined;
+    const { x, y } = this.placing;
+    if (cell[0] === x && cell[1] === y) return undefined;
+    const block = heldBlock(this.hotbar);
+    return lineCells([x, y], cell, (cx, cy) => this.actions.canPlaceAt(cx, cy, block));
   }
 
   /** How far the hold has come (0–1) and where, once it has lasted long enough to show. */
@@ -198,16 +218,20 @@ export class PointerInput {
     else this.placing = { x, y };
   }
 
-  /** Places the block whose ghost `beginPrimary` showed. */
+  /** Places the block (or the line of wire) whose ghost `beginPrimary` showed. */
   private endPrimary(): void {
     if (!this.placing) return;
-    if (!this.focusedCell()) {
-      // Zoomed out too far while the button was down: the ghost is dropped, not placed.
-      this.placing = undefined;
-      return;
-    }
-    this.actions.execute({ kind: 'place', ...this.placing, block: heldBlock(this.hotbar) });
+    // Zoomed out too far while the button was down, the ghost is dropped, not placed.
+    const command = this.focusedCell() && this.placeCommand();
     this.placing = undefined;
+    if (command) this.actions.execute(command);
+  }
+
+  private placeCommand(): Command | undefined {
+    if (!this.placing) return undefined;
+    const block = heldBlock(this.hotbar);
+    const line = this.line();
+    return line ? lineCommand(line, block) : { kind: 'place', ...this.placing, block };
   }
 
   /**

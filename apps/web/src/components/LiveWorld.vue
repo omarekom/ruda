@@ -21,7 +21,7 @@ const props = withDefaults(
   { speed: 1, still: false },
 );
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
-const NO_OVERLAY = { hover: undefined, ghost: undefined } as const;
+const NO_OVERLAY = { hover: undefined, ghosts: [] } as const;
 const FINISHED_TICK = 1;
 
 let loop: TickLoop | undefined;

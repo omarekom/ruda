@@ -5,6 +5,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 ## 1.4.1 (unreleased)
 
 - Sounds are rendered once when audio starts and then only played back, so they cost less and are no longer cut short or lost in Firefox.
+- With a wire in hand, dragging draws a straight line of wire, also on from a wire already there; it stops at the first block in the way.
 - The held block's hotbar slot shows that clicking it again turns the block, as on touch screens.
 - The action bar writes its keys short: ^C, ^X, ^V, Del.
 

@@ -33,7 +33,12 @@ export function commandSound(
     case 'label':
     case 'makeModule':
       return { sound: 'label', pitch: 1 };
-    case 'paste':
+    case 'paste': {
+      // Only flat components, like a line of wire, sound as light as one of them set down.
+      const { blocks, instances } = command.fragment;
+      const flat = instances.length === 0 && !blocks.some(([, , block]) => isPushable(block));
+      return { sound: flat ? 'placeFlat' : 'place', pitch: 1 };
+    }
     case 'moveArea':
       return { sound: 'place', pitch: 1 };
     case 'removeArea':

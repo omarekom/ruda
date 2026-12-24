@@ -129,6 +129,7 @@
         "break": "Break block",
         "turn": "Turn the held block",
         "aim": "Aim while placing",
+        "wireLine": "Draw a straight line of wire",
         "label": "Write or edit a label",
         "lever": "Flip a lever",
         "button": "Press a button",

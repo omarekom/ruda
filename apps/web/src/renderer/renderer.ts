@@ -8,6 +8,7 @@ import {
   type Block,
   type BlockMove,
   type Fragment,
+  type PlacedBlock,
   type ReadonlyWorld,
   type Rect,
   type Simulation,
@@ -60,7 +61,8 @@ interface ShownBlock {
 
 export interface Overlay {
   readonly hover: readonly [number, number] | undefined;
-  readonly ghost: { readonly x: number; readonly y: number; readonly block: Block } | undefined;
+  /** The held block where it would be placed, see-through: one cell, or a line of wire. */
+  readonly ghosts: readonly PlacedBlock[];
   /** A left button held still at a screen point, filling up (0–1) until it writes a label. */
   readonly hold?:
     { readonly sx: number; readonly sy: number; readonly progress: number } | undefined;
@@ -196,9 +198,9 @@ export class Renderer {
     // Progress only matters while pistons are moving blocks.
     const progress = simulation.recentMoves.length > 0 ? tickProgress : 1;
     const hover = overlay.hover?.join(',') ?? '';
-    const ghost = overlay.ghost
-      ? `${overlay.ghost.x},${overlay.ghost.y},${JSON.stringify(overlay.ghost.block)}`
-      : '';
+    const ghost = overlay.ghosts
+      .map(([x, y, block]) => `${x},${y},${JSON.stringify(block)}`)
+      .join(';');
     const editing = overlay.editingLabel?.join(',') ?? '';
     const hold = overlay.hold
       ? `${overlay.hold.sx},${overlay.hold.sy},${overlay.hold.progress}`
@@ -258,12 +260,7 @@ export class Renderer {
     if (simulation.blocks.moduleVersion > 0) {
       drawModuleFrames(g, simulation.blocks, camera, viewRect, overlay.blinking);
     }
-    if (overlay.ghost) {
-      const { x, y, block } = overlay.ghost;
-      g.globalAlpha = GHOST_ALPHA;
-      this.drawCell(x, y, block, ghostAppearance(simulation.blocks, x, y));
-      g.globalAlpha = 1;
-    }
+    if (overlay.ghosts.length > 0) this.drawGhosts(simulation.blocks, overlay.ghosts);
     if (overlay.area?.hover) drawHoverArea(g, camera, overlay.area.hover);
     if (overlay.area?.selection) {
       const { rect, shown, handle, glow, hot } = overlay.area.selection;
@@ -280,6 +277,15 @@ export class Renderer {
     drawLabels(g, this.labelSprites, this.labelBoxes, camera.cellSize);
     if (overlay.hover) this.drawHover(...overlay.hover);
     if (overlay.hold) this.drawHold(overlay.hold.sx, overlay.hold.sy, overlay.hold.progress);
+  }
+
+  /** Blocks drawn see-through where they would be placed; wires among them attach to each other. */
+  private drawGhosts(world: ReadonlyWorld, ghosts: readonly PlacedBlock[]): void {
+    const cells = new Map(ghosts.map(([x, y, block]) => [cellKey(x, y), block]));
+    const placed = { get: (x: number, y: number) => cells.get(cellKey(x, y)) ?? world.get(x, y) };
+    this.g.globalAlpha = GHOST_ALPHA;
+    for (const [x, y, block] of ghosts) this.drawCell(x, y, block, ghostAppearance(placed, x, y));
+    this.g.globalAlpha = 1;
   }
 
   /** A fragment drawn see-through where it would land; red where it does not fit. */
