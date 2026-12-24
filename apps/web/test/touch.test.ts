@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LONG_PRESS_MS, TouchInput, type TouchActions } from '../src/input/touch';
+import {
+  HOLD_SHOWN_AFTER_MS,
+  LONG_PRESS_MS,
+  TouchInput,
+  type TouchActions,
+} from '../src/input/touch';
 import { Camera } from '../src/renderer/camera';
 
 /** A canvas stand-in: the input only listens to it and captures pointers on it. */
@@ -8,6 +13,7 @@ class FakeCanvas extends EventTarget {
 }
 
 interface Setup {
+  readonly input: TouchInput;
   readonly canvas: FakeCanvas;
   readonly camera: Camera;
   readonly actions: { [K in keyof TouchActions]: ReturnType<typeof vi.fn> };
@@ -46,13 +52,15 @@ function setup(state: State = {}): Setup {
     areaRelease: vi.fn(),
     areaInterrupt: vi.fn(),
   };
-  new TouchInput(canvas as unknown as HTMLCanvasElement, camera, actions).attach();
+  const input = new TouchInput(canvas as unknown as HTMLCanvasElement, camera, actions);
+  input.attach();
   const send = (kind: string, id: number, x = 0, y = 0, type = 'touch'): void => {
     canvas.dispatchEvent(
       Object.assign(new Event(kind), { pointerId: id, pointerType: type, offsetX: x, offsetY: y }),
     );
   };
   return {
+    input,
     canvas,
     camera,
     actions,
@@ -85,6 +93,19 @@ describe('TouchInput', () => {
     expect(actions.tap).not.toHaveBeenCalled();
     // The world followed the finger two cells to the left.
     expect(camera.center[0]).toBeCloseTo(2.5);
+  });
+
+  it('shows a hold only after a moment, and never once the finger drags the view', () => {
+    const { input, down, move } = setup();
+    down(1, 210, 220);
+    vi.advanceTimersByTime(HOLD_SHOWN_AFTER_MS - 1);
+    expect(input.hold()).toBeUndefined();
+    vi.advanceTimersByTime(2);
+    expect(input.hold()).toMatchObject({ sx: 210, sy: 220, progress: expect.any(Number) });
+    move(1, 260, 220);
+    expect(input.hold()).toBeUndefined();
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(input.hold()).toBeUndefined();
   });
 
   it('breaks the block under a finger held still, and the lift does nothing more', () => {

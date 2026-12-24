@@ -3,8 +3,11 @@ import type { Overlay } from '../renderer/renderer';
 
 /** Holding a finger still this long breaks the block under it, or writes a label where there is none. */
 export const LONG_PRESS_MS = 500;
-/** The hold ring shows only after this, so a tap never flashes it. */
-const HOLD_SHOWN_AFTER_MS = 120;
+/**
+ * A hold shows only after this, and then fades in: a tap never flashes it, and nor does a drag
+ * of the view, which gets going sooner than this.
+ */
+export const HOLD_SHOWN_AFTER_MS = 200;
 /** A finger moving further than this (CSS px) drags the view instead of tapping or holding. */
 const TAP_SLOP_PX = 10;
 /** A second tap on the same cell within this long is a double tap. */
