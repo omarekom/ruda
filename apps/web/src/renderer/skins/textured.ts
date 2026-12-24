@@ -181,6 +181,11 @@ export function tiledFloor(
   };
 }
 
+/**
+ * Fills the view with the tile, its corner at (ox, oy). The context is moved and scaled rather
+ * than the shared pattern: Safari can take a reused pattern whose own transform has changed
+ * for the one it drew last, and leave an empty floor standing still while the view moves.
+ */
 function fillWithTile(
   g: CanvasRenderingContext2D,
   image: HTMLCanvasElement,
@@ -192,7 +197,16 @@ function fillWithTile(
   background: string,
 ): void {
   const pattern = patternOf(g, image);
-  pattern?.setTransform(new DOMMatrix().translate(ox, oy).scale(tileSize / image.width));
-  g.fillStyle = pattern ?? background;
-  g.fillRect(0, 0, width, height);
+  if (!pattern) {
+    g.fillStyle = background;
+    g.fillRect(0, 0, width, height);
+    return;
+  }
+  const scale = tileSize / image.width;
+  g.save();
+  g.translate(ox, oy);
+  g.scale(scale, scale);
+  g.fillStyle = pattern;
+  g.fillRect(-ox / scale, -oy / scale, width / scale, height / scale);
+  g.restore();
 }

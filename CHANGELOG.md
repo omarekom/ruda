@@ -12,6 +12,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 - Phones: after turning the phone upright, the hotbar drawer's ear sticks out as far as it should.
 - Touch screens: Cut leaves the emptied area selected, so Paste stays on the action bar.
 - Touch screens: a double tap no longer selects the hotbar's text.
+- Safari: an empty floor no longer stands still while the view moves.
 
 ## 1.4 – Touch update (2026-12-23)
 

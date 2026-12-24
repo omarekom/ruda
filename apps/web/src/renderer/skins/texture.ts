@@ -186,7 +186,7 @@ export function deviceScale(): number {
 
 const patterns = new WeakMap<HTMLCanvasElement, CanvasPattern | null>();
 
-/** A repeating pattern of the image, made once; callers set its transform before each use. */
+/** A repeating pattern of the image, made once and shared, so it never gets a transform. */
 export function patternOf(
   g: CanvasRenderingContext2D,
   image: HTMLCanvasElement,
