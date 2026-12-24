@@ -130,18 +130,23 @@ export const stoneTexture = textureCache((variant: number) =>
   paintTexture(11 + variant, paintStone),
 );
 
+/** The seed the power block's first variant is painted with; variant n uses seed + n. */
+export const POWER_BLOCK_SEED = 37;
+
+/** A block of compressed dust: red noise, a dark lattice and a few bright speckles. */
+export function paintPowerBlock(p: Painter): void {
+  p.noise(0, 0, N, N, PALETTE.redstone);
+  for (let i = 2; i < N; i += 5) {
+    p.rect(i, 0, 1, N, PALETTE.redstoneDark);
+    p.rect(0, i, N, 1, PALETTE.redstoneDark);
+  }
+  for (let i = 0; i < 7; i++) {
+    p.pixel(Math.floor(p.random() * N), Math.floor(p.random() * N), PALETTE.redstoneShine);
+  }
+}
+
 export const powerBlockTexture = textureCache((variant: number) =>
-  paintTexture(37 + variant, (p) => {
-    p.noise(0, 0, N, N, PALETTE.redstone);
-    // A dark lattice with bright speckles, like a block of compressed dust.
-    for (let i = 2; i < N; i += 5) {
-      p.rect(i, 0, 1, N, PALETTE.redstoneDark);
-      p.rect(0, i, N, 1, PALETTE.redstoneDark);
-    }
-    for (let i = 0; i < 7; i++) {
-      p.pixel(Math.floor(p.random() * N), Math.floor(p.random() * N), PALETTE.redstoneShine);
-    }
-  }),
+  paintTexture(POWER_BLOCK_SEED + variant, paintPowerBlock),
 );
 
 export const lampTexture = textureCache((lit: boolean) =>

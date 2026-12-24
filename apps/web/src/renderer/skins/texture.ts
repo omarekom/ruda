@@ -39,6 +39,31 @@ export interface Painter {
   noise(x: number, y: number, w: number, h: number, palette: readonly string[]): void;
 }
 
+/**
+ * A painter over any pixel grid: `rect` does the drawing, the painter adds the seeded random
+ * generator and the helpers. The game paints into canvases; the icon script into pixel buffers.
+ */
+export function createPainter(
+  seed: number,
+  width: number,
+  height: number,
+  rect: Painter['rect'],
+): Painter {
+  const random = seededRandom(seed);
+  return {
+    random,
+    width,
+    height,
+    pixel: (x, y, color) => rect(x, y, 1, 1, color),
+    rect,
+    noise(x, y, w, h, palette) {
+      for (let py = y; py < y + h; py++) {
+        for (let px = x; px < x + w; px++) rect(px, py, 1, 1, pick(random, palette));
+      }
+    },
+  };
+}
+
 export function paintTexture(
   seed: number,
   paint: (p: Painter) => void,
@@ -50,23 +75,12 @@ export function paintTexture(
   canvas.height = height;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('Canvas 2D is not supported');
-  const random = seededRandom(seed);
-  const rect = (x: number, y: number, w: number, h: number, color: string): void => {
-    g.fillStyle = color;
-    g.fillRect(x, y, w, h);
-  };
-  paint({
-    random,
-    width,
-    height,
-    pixel: (x, y, color) => rect(x, y, 1, 1, color),
-    rect,
-    noise(x, y, w, h, palette) {
-      for (let py = y; py < y + h; py++) {
-        for (let px = x; px < x + w; px++) rect(px, py, 1, 1, pick(random, palette));
-      }
-    },
-  });
+  paint(
+    createPainter(seed, width, height, (x, y, w, h, color) => {
+      g.fillStyle = color;
+      g.fillRect(x, y, w, h);
+    }),
+  );
   return canvas;
 }
 
