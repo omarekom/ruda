@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   actionBarShown,
@@ -143,8 +143,14 @@ const drag = drawerDrag({
   },
 });
 
+/**
+ * With a paste or a module in hand the drawer cannot be put away: Place is needed to go on, and
+ * folding it would move the paste, which waits in the middle of the clear part of the view.
+ */
+const drawerLocked = computed(() => props.hotbar.holding !== undefined);
+
 function onDrawerDown(event: PointerEvent): void {
-  if (phoneUi.value) drag.down(event);
+  if (phoneUi.value && !drawerLocked.value) drag.down(event);
 }
 
 /** Tells the game where the interface lies over the world. */
@@ -281,6 +287,11 @@ watch(
     measureBar();
   },
 );
+
+// A paste taken while a selection's bar was put away brings it back too.
+watch(drawerLocked, (locked) => {
+  if (locked) drawerOpen.value = true;
+});
 </script>
 
 <template>
@@ -400,6 +411,7 @@ watch(
         drawer: phoneUi,
         closed: phoneUi && !drawerOpen,
         dragged: dragOffset !== undefined,
+        locked: drawerLocked,
       }"
       :style="{
         '--bar-size': `${barSize}px`,
@@ -415,6 +427,7 @@ watch(
         class="ear blocky-panel"
         :aria-label="t(drawerOpen ? 'hotbar.hide' : 'hotbar.show')"
         :aria-expanded="drawerOpen"
+        :disabled="drawerLocked"
         @click="drawerOpen = !drawerOpen"
       >
         <span class="grip" />
@@ -835,7 +848,13 @@ watch(
   cursor: pointer;
   transition:
     bottom var(--strip-motion),
-    padding var(--strip-motion);
+    padding var(--strip-motion),
+    opacity var(--strip-motion);
+}
+
+/* Nothing to grab while the drawer cannot be put away. */
+.dock.locked .ear {
+  opacity: 0;
 }
 
 .side .ear {
@@ -860,7 +879,8 @@ watch(
   translate: 0 -50%;
   transition:
     left var(--strip-motion),
-    padding var(--strip-motion);
+    padding var(--strip-motion),
+    opacity var(--strip-motion);
 }
 
 /* Lines across the way it slides, as on a handle to be grabbed. */
