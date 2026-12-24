@@ -31,6 +31,7 @@ describe('preferences', () => {
       volume: undefined,
       muted: false,
       toolsHidden: false,
+      changelogSeen: undefined,
     });
   });
 
@@ -41,12 +42,14 @@ describe('preferences', () => {
     writePreference('volume', 0.4, storage);
     writePreference('muted', true, storage);
     writePreference('toolsHidden', true, storage);
+    writePreference('changelogSeen', '1.4', storage);
     expect(readPreferences(storage)).toEqual({
       theme: 'dark',
       lastWorld: 'w1',
       volume: 0.4,
       muted: true,
       toolsHidden: true,
+      changelogSeen: '1.4',
     });
     writePreference('muted', false, storage);
     expect(storage.getItem('ruda.muted')).toBeNull();

@@ -18,6 +18,7 @@
   },
   "changelog": {
     "open": "Changelog",
+    "openNew": "Changelog: what's new in this version",
     "title": "Changelog",
     "named": "{version} – {name}",
     "names": {

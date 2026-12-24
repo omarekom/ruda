@@ -12,6 +12,8 @@ export interface Preferences {
   readonly muted: boolean;
   /** Whether the player folded away the strip of buttons along the top of a phone. */
   readonly toolsHidden: boolean;
+  /** The minor version (e.g. "1.4") whose changelog the player last opened. */
+  readonly changelogSeen: string | undefined;
 }
 
 const KEYS: { readonly [K in keyof Preferences]: string } = {
@@ -20,6 +22,7 @@ const KEYS: { readonly [K in keyof Preferences]: string } = {
   volume: 'ruda.volume',
   muted: 'ruda.muted',
   toolsHidden: 'ruda.toolsHidden',
+  changelogSeen: 'ruda.changelogSeen',
 };
 
 const THEMES: readonly string[] = ['light', 'dark'] satisfies Theme[];
@@ -52,6 +55,7 @@ export function readPreferences(storage = browserStorage()): Preferences {
     volume: volume >= 0 && volume <= 1 ? volume : undefined,
     muted: read(storage, KEYS.muted) === 'true',
     toolsHidden: read(storage, KEYS.toolsHidden) === 'true',
+    changelogSeen: read(storage, KEYS.changelogSeen),
   };
 }
 

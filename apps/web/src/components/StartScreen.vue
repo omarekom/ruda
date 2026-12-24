@@ -3,9 +3,10 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { focusHoveredButton, isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
+import { readPreferences, writePreference } from '../preferences';
 import { lightRing } from '../start/lightRing';
 import { theme, worldSkin } from '../theme';
-import { APP_VERSION } from '../version';
+import { APP_VERSION, CHANGELOG_VERSION } from '../version';
 import AboutDialog from './AboutDialog.vue';
 import ChangelogDialog from './ChangelogDialog.vue';
 import LiveWorld from './LiveWorld.vue';
@@ -25,6 +26,14 @@ useKeyHelp(() => KEYS);
 const backdrop = lightRing();
 const showAbout = ref(false);
 const showChangelog = ref(false);
+/** Until the player opens this version's changelog, a dot on the version label says it is new. */
+const changelogSeen = ref(readPreferences().changelogSeen === CHANGELOG_VERSION);
+
+function openChangelog(): void {
+  showChangelog.value = true;
+  changelogSeen.value = true;
+  writePreference('changelogSeen', CHANGELOG_VERSION);
+}
 const screen = useTemplateRef<HTMLElement>('screen');
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -64,10 +73,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
       <button
         type="button"
         class="slot-button"
-        :aria-label="t('changelog.open')"
-        @click="showChangelog = true"
+        :aria-label="t(changelogSeen ? 'changelog.open' : 'changelog.openNew')"
+        @click="openChangelog"
       >
         v{{ APP_VERSION }}
+        <span v-if="!changelogSeen" class="new-dot" />
       </button>
     </div>
     <AboutDialog v-if="showAbout" @done="showAbout = false" />
@@ -108,6 +118,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 }
 
 .slot-button {
+  position: relative;
   align-self: stretch;
   padding: 0 12px;
   border: 3px solid #000;
@@ -126,6 +137,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 .slot-button:active {
   background: rgba(20, 20, 24, 0.9);
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+/* A square pixel on the label's corner, in the tagline's yellow. */
+.new-dot {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #000;
+  background: #ffe14d;
 }
 
 .slot-button:focus-visible {
