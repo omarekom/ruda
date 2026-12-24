@@ -5,6 +5,9 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 ## Unreleased
 
 - Phones on their side: the modules panel shows a module beside its large preview, with smaller buttons.
+- Touch screens: holding a finger on a block shows a disc closing in on it around the finger, and the block turns red, instead of a small ring hidden under the finger.
+- Phones on their side: a paste or module in hand has its actions in one column; Controls, the changelog and Worlds give their lists the height; the start screen's About and version never cover the menu.
+- Phones: the modules panel's buttons say Template and Copies, which fit a small phone.
 
 ## 1.4.1 (2026-12-24)
 

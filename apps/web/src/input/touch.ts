@@ -132,13 +132,23 @@ export class TouchInput {
     const gesture = this.gesture;
     // A long press that writes a label keeps its ring full until the finger lifts.
     if (gesture?.kind === 'held' && gesture.label) {
-      return { sx: gesture.sx, sy: gesture.sy, progress: 1 };
+      return {
+        sx: gesture.sx,
+        sy: gesture.sy,
+        progress: 1,
+        cell: this.camera.cellAt(gesture.sx, gesture.sy),
+      };
     }
     if (gesture?.kind !== 'press' || gesture.timer === undefined) return undefined;
     const elapsed = performance.now() - gesture.since - HOLD_SHOWN_AFTER_MS;
     if (elapsed < 0) return undefined;
     const progress = Math.min(1, elapsed / (LONG_PRESS_MS - HOLD_SHOWN_AFTER_MS));
-    return { sx: gesture.sx, sy: gesture.sy, progress };
+    return {
+      sx: gesture.sx,
+      sy: gesture.sy,
+      progress,
+      cell: this.camera.cellAt(gesture.sx, gesture.sy),
+    };
   }
 
   /** The point of the world at the screen point, unless the view is zoomed out too far to edit. */

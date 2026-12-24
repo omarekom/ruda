@@ -48,6 +48,13 @@ const LIGHT_BUFFER_PX = 4;
 const GHOST_ALPHA = 0.5;
 const HOLD_RING_RADIUS = 14;
 const HOLD_RING_WIDTH = 4;
+/** A touch hold's disc starts this far out (CSS px), well past the fingertip over the cell. */
+const HOLD_DISC_FROM_PX = 92;
+const HOLD_DISC_ALPHA = 0.4;
+/** The disc fades in over this first part of the hold, rather than popping up. */
+const HOLD_DISC_FADE_IN = 0.4;
+/** How red the block under a touch hold turns by the time it breaks. */
+const HOLD_RED_ALPHA = 0.6;
 /** How fast the selection's marching ants walk, in ms per pixel. */
 const ANTS_MS_PER_PX = 60;
 
@@ -63,9 +70,18 @@ export interface Overlay {
   readonly hover: readonly [number, number] | undefined;
   /** The held block where it would be placed, see-through: one cell, or a line of wire. */
   readonly ghosts: readonly PlacedBlock[];
-  /** A left button held still at a screen point, filling up (0–1) until it writes a label. */
+  /**
+   * A press held still at a screen point, filling up (0–1) until it breaks a block or writes a
+   * label. By touch it names its cell: a disc closes in on the cell, whose block reddens.
+   */
   readonly hold?:
-    { readonly sx: number; readonly sy: number; readonly progress: number } | undefined;
+    | {
+        readonly sx: number;
+        readonly sy: number;
+        readonly progress: number;
+        readonly cell?: readonly [number, number];
+      }
+    | undefined;
   /** The cell of the label being edited, which the editor shows instead. */
   readonly editingLabel?: readonly [number, number] | undefined;
   readonly area?: AreaOverlay | undefined;
@@ -203,7 +219,7 @@ export class Renderer {
       .join(';');
     const editing = overlay.editingLabel?.join(',') ?? '';
     const hold = overlay.hold
-      ? `${overlay.hold.sx},${overlay.hold.sy},${overlay.hold.progress}`
+      ? `${overlay.hold.sx},${overlay.hold.sy},${overlay.hold.progress},${overlay.hold.cell?.join(',')}`
       : '';
     return `${cx},${cy},${camera.cellSize},${width},${height}|${simulation.tickCount}|${progress}|${hover}|${ghost}|${editing}|${hold}|${areaKey(overlay)}`;
   }
@@ -276,7 +292,9 @@ export class Renderer {
     );
     drawLabels(g, this.labelSprites, this.labelBoxes, camera.cellSize);
     if (overlay.hover) this.drawHover(...overlay.hover);
-    if (overlay.hold) this.drawHold(overlay.hold.sx, overlay.hold.sy, overlay.hold.progress);
+    if (overlay.hold?.cell)
+      this.drawCellHold(simulation.blocks, overlay.hold.cell, overlay.hold.progress);
+    else if (overlay.hold) this.drawHold(overlay.hold.sx, overlay.hold.sy, overlay.hold.progress);
   }
 
   /** Blocks drawn see-through where they would be placed; wires among them attach to each other. */
@@ -493,6 +511,32 @@ export class Renderer {
     g.stroke();
   }
 
+  /**
+   * A touch hold, which a finger would hide if it were drawn at the finger: the block reddens,
+   * and a disc fades in far around the cell and closes in on it, ending at the cell's size.
+   */
+  private drawCellHold(
+    world: ReadonlyWorld,
+    [x, y]: readonly [number, number],
+    progress: number,
+  ): void {
+    const { g, camera } = this;
+    const size = camera.cellSize;
+    const [left, top] = camera.worldToScreen(x, y);
+    if (world.get(x, y)) {
+      g.fillStyle = `rgba(220, 40, 30, ${HOLD_RED_ALPHA * progress * progress})`;
+      g.fillRect(left, top, size, size);
+    }
+    const end = size / 2;
+    const start = Math.max(HOLD_DISC_FROM_PX, end + 24);
+    const radius = end + (start - end) * (1 - smoothstep(progress));
+    const alpha = HOLD_DISC_ALPHA * smoothstep(Math.min(1, progress / HOLD_DISC_FADE_IN));
+    g.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+    g.beginPath();
+    g.arc(left + end, top + end, radius, 0, 2 * Math.PI);
+    g.fill();
+  }
+
   private drawHover(x: number, y: number): void {
     const [sx, sy] = this.camera.worldToScreen(x, y);
     const size = this.camera.cellSize;
@@ -546,4 +590,9 @@ function ghostAppearance(world: Pick<ReadonlyWorld, 'get'>, x: number, y: number
     powered: [false, false],
     lit: false,
   };
+}
+
+/** Eases from 0 to 1 and back to rest at both ends. */
+function smoothstep(t: number): number {
+  return t * t * (3 - 2 * t);
 }
