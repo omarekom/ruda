@@ -198,7 +198,7 @@ The world
 Selecting
 
 - A **Select** slot at the end of the hotbar, set apart from the blocks, does what `Q` does: tapped, it is framed in blue and the next drag on the world selects a rectangle (a tap selects one cell or a whole module copy).
-- With something selected, a finger on the selection moves it and a finger on its edges or corners resizes it; the edges can be grabbed from further away than with the mouse. A tap outside the selection lets go of it, and a drag outside it moves the view. Holding a finger outside the selection does nothing.
+- With something selected, a finger on the selection moves it and a finger on its edges or corners resizes it; the edges can be grabbed from further away than with the mouse. A tap outside the selection lets go of it, and a drag outside it moves the view. Holding a finger outside the selection does nothing. There is no Ctrl+V, so Cut leaves the emptied area selected, with Paste on the action bar.
 - A paste or a module in hand stays fixed in the middle of the view above the hotbar while the world is dragged under it. Its frame is green where it fits and red where it does not, and **Place** on the action bar puts it down (greyed out where it does not fit; a tap on it then says "Doesn't fit here"). A module is placed once too, as a paste is, and the copy becomes the selection: left in hand, its ghost would wait on the copy just placed, red, and leave the player wondering. Another copy is Copy and Paste of the selected one.
 
 The interface

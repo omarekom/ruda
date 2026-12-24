@@ -538,13 +538,17 @@ export class AreaTool {
     return true;
   }
 
-  /** Copies the selection and deletes it; a refused delete leaves the clipboard as it was. */
+  /**
+   * Copies the selection and deletes it; a refused delete leaves the clipboard as it was. By
+   * touch, with no Ctrl+V, the emptied area stays selected, so Paste stays on the action bar.
+   */
   private cut(): boolean {
     const area = this.selected;
     if (!area) return false;
     const fragment = copyArea(this.host.world, area);
     if (!this.delete()) return false;
     copyToClipboard(fragment, this.host.world);
+    if (this.host.touch()) this.setSelection(area);
     this.refresh();
     return true;
   }

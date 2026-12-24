@@ -173,6 +173,20 @@ describe('AreaTool', () => {
     expect(tool.selection).toEqual({ x: 0, y: 0, width: 1, height: 1 });
   });
 
+  it('keeps the emptied area selected after a cut by touch, so Paste is at hand', () => {
+    for (const touch of [false, true]) {
+      const simulation = new Simulation();
+      simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
+      const tool = toolFor(simulation, undefined, undefined, touch);
+      tool.press(0.5, 0.5, true);
+      tool.release();
+      tool.run('cut');
+      expect(simulation.blocks.get(0, 0)).toBeUndefined();
+      expect(clipboardFor(simulation.blocks)?.blocks).toHaveLength(1);
+      expect(tool.selection).toEqual(touch ? { x: 0, y: 0, width: 1, height: 1 } : undefined);
+    }
+  });
+
   it('leaves the clipboard alone when cutting is refused', () => {
     const simulation = new Simulation();
     simulation.execute({ kind: 'place', x: 0, y: 0, block: createBlock('stone') });
