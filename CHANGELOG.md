@@ -2,6 +2,10 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## Unreleased
+
+- New icons: the favicon is the power block as it looks in the game, and on a home screen it leans a little on the light stone floor, so it looks right where tablets and Android round or crop the icon.
+
 ## 1.4.2 (2026-12-24)
 
 - Phones on their side: the modules panel shows a module beside its large preview, with smaller buttons.

@@ -21,6 +21,7 @@ pnpm dev:library   # start the library API (needs PHP 8.1+ with pdo_sqlite)
 pnpm test          # run tests (the library API tests need PHP)
 pnpm typecheck
 pnpm lint
+pnpm --filter @ruda/web icons   # repaint the favicon and home screen icons in apps/web/public
 ```
 
 Versioning and the release checklist: [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).

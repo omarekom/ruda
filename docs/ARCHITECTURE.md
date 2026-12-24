@@ -89,6 +89,7 @@ pnpm workspaces, TypeScript 6 (strict), Vite, Vue 3, vue-i18n, idb, Fontsource (
 - Fonts are bundled from Fontsource packages, so the app makes no third-party requests.
 - The page is laid out under a phone's notch and bars (`viewport-fit=cover`) and its height is `100dvh`. `style.css` gives the safe-area insets as `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` (and `--safe-padding`, `--safe-width`, `--safe-height`): every new screen, panel or edge-hugging control pads or sizes itself with them, and nothing uses `vh`.
 - Ruda can be added to a phone's home screen (`manifest.webmanifest`), but it has no service worker on purpose: the installed app loads from the server like the site, so every release reaches it, and nothing can leave a player stuck on an old version. `.htaccess` has the page and the manifest revalidated on every visit and keeps the hashed assets for a year. Adding offline play would need a service worker with its own update flow; do not add one without that.
+- The favicon and the home screen icons (`apple-touch-icon.png`, `icon-*.png`, a maskable one for Android) are painted by `apps/web/scripts/icons.ts` from the game's own power block texture, so they match the block in the game. They are committed; run the script again after changing the texture or the icons' look.
 - `GameHud` reports to the game how much of each edge of the view the interface covers (`Game.covered`), so what the game brings into view, and the ghost of a paste waiting in the middle, stay in the clear part.
 
 ## Rendering
