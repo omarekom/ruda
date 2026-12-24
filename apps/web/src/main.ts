@@ -7,4 +7,6 @@ import './style.css';
 import './styles/blocky.css';
 
 installSound();
+// Safari on iOS shows buttons' :active (pressed) look only on pages that listen for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
 createApp(App).use(i18n).mount('#app');

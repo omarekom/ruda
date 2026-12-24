@@ -109,6 +109,7 @@ The game
 - **Light and dark**: in light, a bright, warm floor of smooth stone slabs; in dark, the same slabs at night, where the light pools stand out. One button shows the other variant and switches to it; the world fades smoothly from one to the other. The variant follows the system; a choice that differs from the system is remembered, and choosing the system's variant again forgets it. Menus, dialogs and the loading screen are dark in both.
 - Phones and tablets are played by touch (see Touch screens).
 - When the browser asks for reduced motion (`prefers-reduced-motion`), a notice warns up front that Ruda contains flashing; "I understand" dismisses it until the page is reloaded.
+- Pressed, a blocky button sinks in (its bevel turns over and it turns blue), and slots of the hotbar and the action bar light up, so a tap on a touch screen shows it was taken.
 - Dialogs (unsaved changes, delete) use the blocky look. A dialog about a file or world names it in quotes above its message, so it is clear what it is about. Text fields being typed in (world names, labels, search) are framed in the buttons' blue, with a matching text selection. Text in menus is large, for easy reading.
 
 Worlds

@@ -123,6 +123,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
 }
 
+.slot-button:active {
+  background: rgba(20, 20, 24, 0.9);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
 .slot-button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 2px;

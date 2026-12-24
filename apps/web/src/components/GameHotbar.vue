@@ -117,6 +117,10 @@ const { t } = useI18n();
   }
 }
 
+.slot:active {
+  background: #3a3b42;
+}
+
 .slot.selected {
   z-index: 1;
 }

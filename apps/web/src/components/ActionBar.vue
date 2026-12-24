@@ -154,7 +154,8 @@ function run(action: Action): void {
   }
 }
 
-.action:focus-visible {
+.action:focus-visible,
+.action:active {
   background: #3a3b42;
   outline: none;
 }
@@ -229,6 +230,10 @@ function run(action: Action): void {
   }
 }
 
+.hint:active {
+  background: none;
+}
+
 .unavailable,
 .unavailable .key {
   color: #5b5c63;
@@ -239,5 +244,10 @@ function run(action: Action): void {
   .unavailable:hover {
     background: #26272c;
   }
+}
+
+/* A tap on what cannot be done lights nothing up; the notice it brings says why. */
+.unavailable:active {
+  background: #26272c;
 }
 </style>

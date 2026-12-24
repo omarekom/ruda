@@ -33,6 +33,15 @@
   }
 }
 
+/* Pressed, it sinks in: the bevel turns over, so a tap on a touch screen shows it was taken. */
+.blocky-button:active:not(:disabled) {
+  background: #6a73b0;
+  box-shadow:
+    inset 3px 3px 0 #4a528a,
+    inset -3px -3px 0 #8f97d6;
+  text-shadow: 1px 1px #333;
+}
+
 /* A text field being typed in: the buttons' blue instead of the browser's focus ring. */
 .blocky-field {
   color: #fff;
