@@ -8,7 +8,7 @@ Not a 1:1 Minecraft clone: signals are on/off, the world is flat, and crossings 
 
 ## Status
 
-Version 1.4 (Touch update) is released. Implemented: the playable core, saving, timing and inputs, pistons, labels, sounds, selection and modules, undo and redo, touch screens (phones and tablets), the graphical interface (start screen, the game, world selection, a `?` keys overlay), debug mode and the library. The library (a shared collection of creations with a PHP backend) is built and tested but switched off in the web app for now (`LIBRARY_ENABLED` in [App.vue](apps/web/src/App.vue)). See [docs/SPEC.md](docs/SPEC.md) for the feature list and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+Version 1.4.1 (a patch release of the 1.4 Touch update) is released. Implemented: the playable core, saving, timing and inputs, pistons, labels, sounds, selection and modules, undo and redo, touch screens (phones and tablets), the graphical interface (start screen, the game, world selection, a `?` keys overlay), debug mode and the library. The library (a shared collection of creations with a PHP backend) is built and tested but switched off in the web app for now (`LIBRARY_ENABLED` in [App.vue](apps/web/src/App.vue)). See [docs/SPEC.md](docs/SPEC.md) for the feature list and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Development
 
