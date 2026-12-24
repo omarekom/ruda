@@ -241,10 +241,15 @@ function onKeyDown(event: KeyboardEvent): void {
 
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown);
+  // Border boxes: turning a phone changes the safe areas in the padding, often only after the
+  // content has been laid out anew, and a content box would not see that.
+  const box = { box: 'border-box' } as const;
   layoutObserver = new ResizeObserver(reportLayout);
-  for (const element of [dock.value, corner.value]) if (element) layoutObserver.observe(element);
+  for (const element of [dock.value, corner.value]) {
+    if (element) layoutObserver.observe(element, box);
+  }
   barObserver = new ResizeObserver(measureBar);
-  for (const bar of [hotbarBar.value, actionBar.value]) if (bar) barObserver.observe(bar.$el);
+  for (const bar of [hotbarBar.value, actionBar.value]) if (bar) barObserver.observe(bar.$el, box);
   window.addEventListener('resize', reportLayout);
 });
 onBeforeUnmount(() => {
