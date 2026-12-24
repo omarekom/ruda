@@ -129,7 +129,7 @@ Still to design:
 
 ## Sounds
 
-Short mechanical sounds (clicks, latches, small pieces of metal, sliding parts), synthesized in the browser with Web Audio, so there are no sound files.
+Short mechanical sounds (clicks, latches, small pieces of metal, sliding parts), synthesized in the browser with Web Audio, so there are no sound files. They are rendered once when audio starts (three variants of each, which take turns) and then only played back.
 
 - The player's edits: placing and breaking blocks (flat components sound smaller and lighter than solid blocks), flipping a lever (up and down sound different), pressing a button, changing a delayer's delay (higher for a longer delay), writing a label (a rubber stamp). Undo and redo are silent.
 - The circuit by itself: pistons extending and retracting (a heavy slide, with no knock of a block set down), torches lighting and going out (a clockwork tick and a lower tock, so a torch clock ticks like a clock), buttons popping back up when their time is over. Delayers passing a signal and wires are silent.

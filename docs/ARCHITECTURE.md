@@ -102,7 +102,7 @@ pnpm workspaces, TypeScript 6 (strict), Vite, Vue 3, vue-i18n, idb, Fontsource (
 
 ## Sound
 
-- `audio/voices.ts` synthesizes every sound as a small Web Audio graph (oscillators and filtered noise with short envelopes); `SoundEngine` plays them through a master gain and a compressor and limits how many ring at once. The app has one engine (`audio/sound.ts`), which also holds the volume and mute settings and starts audio on the first gesture.
+- `audio/voices.ts` synthesizes every sound as a small Web Audio graph (oscillators and filtered noise with short envelopes). `audio/voiceBank.ts` renders them all once, in one `OfflineAudioContext` pass, into buffers (three variants each, with different noise), so a play builds no graph and its envelope cannot be cut short by a start scheduled a little late (Firefox moves the audio clock in coarse steps). `SoundEngine` plays the buffers, varying the pitch by playback rate, through a master gain and a compressor and limits how many ring at once. The app has one engine (`audio/sound.ts`), which also holds the volume and mute settings and starts audio on the first gesture.
 - The core knows nothing about sound. It exposes the blocks whose state changed during the last tick (`recentChanges`, transient like `recentMoves`); `Game` turns those in view into sounds (`game/gameSounds.ts`), gathered per frame so many blocks make one sound, and plays a sound for each player command it executes. `Game` depends only on the `SoundOutput` interface.
 
 ## Keys overlay

@@ -1,4 +1,5 @@
-import { VOICES, type SoundName } from './voices';
+import { renderVoices, type VoiceBank } from './voiceBank';
+import type { SoundName } from './voices';
 
 /** At most this many sounds ring at once; more are dropped instead of piling up into noise. */
 const MAX_VOICES = 16;
@@ -8,7 +9,7 @@ const MIN_REPEAT_S = 0.035;
 const PITCH_JITTER = 0.04;
 /**
  * Sounds asked for while audio is still starting (Firefox takes a moment after the first
- * gesture) are played once it runs, if they are at most this old, in ms; older ones are dropped.
+ * gesture, and the sounds are rendered first) are played once it is ready, if they are at most this old, in ms; older ones are dropped.
  */
 const STARTING_GRACE_MS = 400;
 /** How many such sounds are kept meanwhile. */
@@ -29,15 +30,17 @@ export interface SoundOutput {
 }
 
 /**
- * Plays the synthesized voices through one master volume and a compressor that keeps busy
- * moments from clipping. Browsers allow audio only after a user gesture, so the audio context
+ * Plays the voices, rendered once into buffers, through one master volume and a compressor
+ * that keeps busy moments from clipping. Browsers allow audio only after a user gesture, so the audio context
  * is made by `unlock`, called from one; until then every play is silent. A context that is
  * not running yet (or was suspended again) is resumed on every later gesture and play.
  */
 export class SoundEngine implements SoundOutput {
   private audio: AudioContext | undefined;
   private master: GainNode | undefined;
-  private noise: AudioBuffer | undefined;
+  private bank: VoiceBank | undefined;
+  /** Which rendering of each sound plays next; they take turns. */
+  private readonly nextVariant = new Map<SoundName, number>();
   private level = 1;
   /** When each started sound ends, in the audio context's time. */
   private ringing: number[] = [];
@@ -58,7 +61,7 @@ export class SoundEngine implements SoundOutput {
 
   play(sound: SoundName, options: PlayOptions = {}): void {
     if (!this.audio || this.level === 0) return;
-    if (this.audio.state === 'running') {
+    if (this.ready) {
       this.start(sound, options);
     } else {
       this.waiting = [...this.waiting, { sound, options, at: performance.now() }].slice(
@@ -68,12 +71,17 @@ export class SoundEngine implements SoundOutput {
     }
   }
 
+  private get ready(): boolean {
+    return this.audio?.state === 'running' && this.bank !== undefined;
+  }
+
   private resume(): void {
     // Rejected outside a gesture; the next gesture or play tries again.
     if (this.audio && this.audio.state !== 'running') this.audio.resume().catch(() => undefined);
   }
 
   private playWaiting(): void {
+    if (!this.ready) return;
     const now = performance.now();
     const waiting = this.waiting.filter(({ at }) => now - at <= STARTING_GRACE_MS);
     this.waiting = [];
@@ -81,22 +89,30 @@ export class SoundEngine implements SoundOutput {
   }
 
   private start(sound: SoundName, { gain = 1, pan = 0, pitch = 1 }: PlayOptions): void {
-    const { audio, master, noise } = this;
-    if (!audio || !master || !noise) return;
+    const { audio, master, bank } = this;
+    const variants = bank?.get(sound);
+    if (!audio || !master || !variants) return;
     const now = audio.currentTime;
     if (now - (this.lastStarted.get(sound) ?? -Infinity) < MIN_REPEAT_S) return;
     this.ringing = this.ringing.filter((end) => end > now);
     if (this.ringing.length >= MAX_VOICES) return;
     this.lastStarted.set(sound, now);
+    const variant = this.nextVariant.get(sound) ?? 0;
+    this.nextVariant.set(sound, (variant + 1) % variants.length);
+    const buffer = variants[variant];
+    if (!buffer) return;
 
     const level = audio.createGain();
     level.gain.value = gain;
     const panner = audio.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, pan));
-    level.connect(panner).connect(master);
-    const jitter = 1 + (Math.random() * 2 - 1) * PITCH_JITTER;
-    const duration = VOICES[sound]({ audio, out: level, at: now, pitch: pitch * jitter, noise });
-    this.ringing.push(now + duration);
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    const rate = pitch * (1 + (Math.random() * 2 - 1) * PITCH_JITTER);
+    source.playbackRate.value = rate;
+    source.connect(level).connect(panner).connect(master);
+    source.start(now);
+    this.ringing.push(now + buffer.duration / rate);
   }
 
   private create(): void {
@@ -116,16 +132,13 @@ export class SoundEngine implements SoundOutput {
     master.connect(compressor);
     this.audio = audio;
     this.master = master;
-    this.noise = whiteNoise(audio);
-    audio.addEventListener('statechange', () => {
-      if (audio.state === 'running') this.playWaiting();
-    });
+    audio.addEventListener('statechange', () => this.playWaiting());
+    renderVoices(audio.sampleRate)
+      .then((bank) => {
+        this.bank = bank;
+        this.playWaiting();
+      })
+      // Should rendering fail, the game stays silent, as it does without Web Audio.
+      .catch((error: unknown) => console.error('Rendering the sounds failed', error));
   }
-}
-
-function whiteNoise(audio: BaseAudioContext): AudioBuffer {
-  const buffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-  return buffer;
 }
