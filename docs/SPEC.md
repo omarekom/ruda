@@ -20,7 +20,7 @@ Editing
 
 - Hotbar ("inventory") at the bottom, every block shown switched on (lever flipped, torch lit, button pressed, wire and delayer powered, lamp lit) so the red stands out; slots selected with number keys (1–9, and 0 for the tenth slot) or clicking. Clicking the slot already chosen turns its block, as `R` does. The order follows a circuit's signal: inputs, wiring, logic, outputs, then building: 1 lever, 2 button, 3 power block, 4 wire, 5 crossing, 6 torch, 7 delayer, 8 lamp, 9 piston, 0 stone.
 - Left mouse button places the selected block, right mouse button breaks the block under the cursor. Blocks are placed only into empty cells; nothing is replaced.
-- `R` rotates the held block. Holding the left mouse button and dragging also rotates it toward the drag direction.
+- `R` rotates the held block. Holding the left mouse button and dragging also rotates it toward the drag direction. While a rotatable block is held, its slot's frame has arrowheads on two corners, as if it spun, since clicking the slot again turns it.
 - Left-clicking a lever toggles it (and presses a button or cycles a delayer's delay).
 - Keyboard aliases at the cursor: Space clicks like the left button, Delete like the right one. Each press is one click, the moment the key goes down; holding the key does nothing more, so the mouse stays free to move and click.
 - Zoomed out below 25%, where a single cell is too small to aim at, the cursor highlights no cell and clicks neither place, break nor use blocks, so a stray click cannot change the circuit. Panning and zooming still work.
@@ -191,7 +191,7 @@ The world
 - The **label tool** (a button in the corner) is the plain way to labels: tapped, it lights up, a message says "Tap a cell to write a label, or a label to edit it, even over a block", and the next tap writes a label there or edits the one there, also over a block. It turns off once used, and with a hotbar slot or the Select slot.
 - One finger drags the view; two fingers zoom and drag it. There is no cursor, so no cell is highlighted and the view does not scroll from the screen's edges.
 - A double tap on a module copy brings its template into view, as a double-click does.
-- Turning the held block: tapping its slot again. While a rotatable block is held, its slot's frame has arrowheads on two corners, as if it spun.
+- Turning the held block: tapping its slot again (its frame has the arrowheads, as with the mouse).
 - Typing a label, the view moves its cell into the top quarter of the part of the screen the interface leaves clear first, so the on-screen keyboard does not cover it; the keyboard's Enter key says Done. A label starting in the right part of that clear part is brought to its left third first, so it has room to grow, and one under the strip or the drawer is brought out from under it; the field never runs past the screen's right edge or under the strip there (a longer text scrolls inside it), and the page never jumps or zooms in to it.
 
 Selecting

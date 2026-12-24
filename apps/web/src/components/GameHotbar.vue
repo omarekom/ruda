@@ -39,9 +39,9 @@ const { t } = useI18n();
       />
       <!-- With a module in hand no block is held, so no slot is framed; nor while the next press selects. -->
       <template v-if="index === state.selected && state.holding !== 'module' && !state.selectArmed">
-        <!-- On touch screens tapping the held block again turns it: the frame shows it can turn. -->
+        <!-- Clicking or tapping the held block again turns it: the frame shows it can turn. -->
         <span class="frame">
-          <template v-if="touchUi && isRotatable(type)">
+          <template v-if="isRotatable(type)">
             <PixelIcon class="turn-head right" name="turnHead" />
             <PixelIcon class="turn-head left" name="turnHead" />
           </template>
@@ -142,7 +142,7 @@ const { t } = useI18n();
 }
 
 /*
- * Arrowheads on two corners of the frame, as if it spun: tapping again turns the block. Each is
+ * Arrowheads on two corners of the frame, as if it spun: clicking again turns the block. Each is
  * outlined in black one pixel wide, as the frame is.
  */
 .turn-head {
