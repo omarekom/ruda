@@ -63,6 +63,7 @@ Other
 - Multiple saved worlds, with a world list: create, open, rename, delete (with confirmation), import and export.
 - Worlds stored locally (IndexedDB).
 - Explicit **Save** button (and Ctrl+S) with a saved / unsaved indicator.
+- While a world is open, the browser tab is titled with its name (`My world · Ruda`), with a dot in front while it has unsaved changes (`• My world · Ruda`).
 - "Unsaved changes" warning when closing the window; leaving a world with unsaved changes asks to save, discard or cancel.
 - Background autosave as a safety net: every 30 s and when the tab is hidden, unsaved changes go to a separate recovery copy, never to the world's real save. Opening a world whose recovery copy is newer than its save offers to restore it.
 - Export / import of `.ruda` files (minified JSON, world name and creation time included). An imported world is added to the list and marked there; it does not open by itself. A damaged file is repaired as far as possible (unreadable blocks and cells are left out) and a dialog says so, with the number of problems found. A file that cannot be imported (not a Ruda world, from a newer version) is explained in a dialog too.

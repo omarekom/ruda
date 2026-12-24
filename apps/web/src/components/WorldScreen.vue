@@ -9,6 +9,7 @@ import {
   shallowRef,
   useTemplateRef,
   watch,
+  watchEffect,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { sound } from '../audio/sound';
@@ -134,6 +135,12 @@ const hotbar = reactive(createHotbarState());
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 /** Edits not yet in the world's real save. */
 const dirty = ref(props.world.restored);
+/** The browser tab names the world, with a dot in front while it has unsaved edits. */
+const pageTitle = document.title;
+watchEffect(() => {
+  document.title = `${dirty.value ? '• ' : ''}${props.world.name} · ${pageTitle}`;
+});
+
 /** Edits not yet in the recovery copy. */
 let recoveryStale = false;
 const saving = ref(false);
@@ -410,6 +417,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('beforeunload', onBeforeUnload);
   document.removeEventListener('visibilitychange', onVisibilityChange);
+  document.title = pageTitle;
 });
 </script>
 
