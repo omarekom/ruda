@@ -265,4 +265,45 @@ button {
   margin: 18px 0 0;
   padding: 4px 28px;
 }
+
+/*
+ * On a low screen (a phone on its side) the dialog takes the height, with the title and Done in
+ * one row above the list, and the text a little smaller, so more of it is read at once.
+ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .changelog[open] {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+
+  .changelog {
+    height: calc(var(--safe-height) - 16px);
+    max-height: none;
+    padding: 12px 18px 14px;
+    font-size: 22px;
+  }
+
+  h1 {
+    align-self: center;
+    margin: 0;
+    font-size: 26px;
+  }
+
+  h2 {
+    font-size: 22px;
+  }
+
+  .versions {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+  }
+
+  button {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    margin: 0;
+    padding: 2px 22px;
+  }
+}
 </style>

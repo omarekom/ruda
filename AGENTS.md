@@ -11,6 +11,7 @@ Project: Ruda, a 2D web redstone simulator. Read [docs/SPEC.md](docs/SPEC.md) an
 - All world changes go through explicit commands, never direct mutation from the UI. Undo/redo and multiplayer depend on this.
 - Code, identifiers and docs are in English. UI strings go through i18n keys.
 - Every new screen supports the `?` keys overlay, and every new dialog or notice blocks it (see Keys overlay in ARCHITECTURE.md).
+- Every screen and dialog must also work on a phone, upright and on its side, down to a low landscape screen (about 667 × 320 with the browser's bars): check it there. On the start screen nothing may run into the corner buttons (the toggles, About and the version): what is added to the menu must fit between the bands kept for them.
 - Add tests for the core (Vitest), especially simulation and file migrations.
 
 ## Workflow

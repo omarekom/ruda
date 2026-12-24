@@ -30,6 +30,8 @@ interface Action {
 
 /** How many actions fit side by side on a phone; more wrap into a second row. */
 const PHONE_COLUMNS = 4;
+/** How many actions fit one above another on a phone on its side; more take a second column. */
+const SIDE_ROWS = 4;
 
 /** Keys are written short (^C for Ctrl+C, as terminals do), so the slots stay narrow. */
 const SELECTION_COMMANDS: readonly [AreaCommandName, IconName, string][] = [
@@ -94,7 +96,10 @@ function run(action: Action): void {
   <nav
     class="bar blocky-panel"
     :class="{ phone: phoneUi, side: sideUi }"
-    :style="{ '--columns': Math.min(actions.length, PHONE_COLUMNS) }"
+    :style="{
+      '--columns': Math.min(actions.length, PHONE_COLUMNS),
+      '--side-columns': Math.ceil(actions.length / SIDE_ROWS),
+    }"
     :aria-label="t('actionBar.label')"
   >
     <template v-for="action in actions" :key="action.id">
@@ -173,11 +178,14 @@ function run(action: Action): void {
   margin-left: 0;
 }
 
-/* On a phone on its side, two columns of actions along the left edge. */
+/*
+ * On a phone on its side, the actions stand in a column along the left edge, and in a second
+ * one when there are more than fit (the selection's).
+ */
 .bar.side {
   --slot: 84px;
 
-  grid-template-columns: repeat(2, var(--slot));
+  grid-template-columns: repeat(var(--side-columns), var(--slot));
 }
 
 .side .action {

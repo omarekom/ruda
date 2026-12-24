@@ -135,17 +135,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   color: #fff;
 }
 
+/*
+ * The menu is centred between a band along the top, where the toggles sit, and one along the
+ * bottom, where About and the version sit, so it never runs into them, however low the screen.
+ * The logo and the buttons shrink with a low screen to fit between them.
+ */
 .content {
+  --corner-band: 64px;
+  --logo-size: min(120px, 18dvh);
+
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: min(18px, 3dvh);
   box-sizing: border-box;
   height: 100%;
-  padding: calc(24px + var(--safe-top)) calc(24px + var(--safe-right))
-    calc(24px + var(--safe-bottom)) calc(24px + var(--safe-left));
+  padding: calc(var(--corner-band) + var(--safe-top)) calc(24px + var(--safe-right))
+    calc(var(--corner-band) + var(--safe-bottom)) calc(24px + var(--safe-left));
   pointer-events: none;
 }
 
@@ -156,7 +164,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 .logo {
   margin: 0;
   color: #ff3b2f;
-  font: 120px var(--font-pixel);
+  font: var(--logo-size) var(--font-pixel);
   letter-spacing: 8px;
   line-height: 1;
   text-shadow:
@@ -165,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 }
 
 .tagline {
-  margin: -34px 0 0 360px;
+  margin: calc(var(--logo-size) * -0.28) 0 0 calc(var(--logo-size) * 3);
   color: #ffe14d;
   font: 26px var(--font-retro);
   text-shadow: 2px 2px #3b2a00;
@@ -182,17 +190,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 
 .buttons {
   display: grid;
-  gap: 10px;
+  gap: min(10px, 2dvh);
   width: min(420px, calc(var(--safe-width) - 48px));
-  margin-top: 12px;
+  margin-top: min(12px, 2dvh);
 }
 
 .buttons .blocky-button {
-  padding: 8px;
+  padding: min(8px, 1.5dvh);
 }
 
 .buttons .play {
-  font-size: 38px;
+  font-size: min(38px, 9dvh);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -202,12 +210,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 }
 
 @media (max-width: 800px) {
-  .logo {
-    font-size: 72px;
-  }
-
-  .tagline {
-    margin-left: 200px;
+  .content {
+    --logo-size: min(72px, 18dvh);
   }
 }
 </style>

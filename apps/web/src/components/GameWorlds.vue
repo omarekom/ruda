@@ -575,6 +575,57 @@ h1 {
 }
 
 /*
+ * On a low screen (a phone on its side) the title shares a row with the bar, and the cards are
+ * smaller, so a few worlds are in view at once.
+ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .worlds {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 16px;
+    padding-top: calc(10px + var(--safe-top));
+    font-size: 24px;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
+
+  .bar {
+    width: 100%;
+  }
+
+  .grid,
+  .empty,
+  .hint {
+    grid-column: 1 / -1;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px;
+    height: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .new {
+    min-height: 120px;
+  }
+
+  .name,
+  .rename input {
+    font-size: 24px;
+  }
+
+  .date {
+    font-size: 18px;
+  }
+}
+
+/*
  * When the world was created: a caption that slides up over the bottom of the thumbnail once
  * the card has been hovered (or focused) for a while, so passing over the cards stays calm.
  * Inside the card, so the scrolling grid never cuts it off.

@@ -339,4 +339,40 @@ kbd:first-child {
   margin-top: 16px;
   padding: 8px;
 }
+
+/*
+ * On a low screen (a phone on its side) the title and Done share the top row, so the list has
+ * the height to show more than a few rows.
+ */
+@media (max-height: 500px) and (orientation: landscape) {
+  .controls {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    align-items: center;
+    padding-top: calc(8px + var(--safe-top));
+    padding-bottom: 0;
+  }
+
+  h1,
+  .touch h1 {
+    margin: 0 0 8px 16px;
+    font-size: 24px;
+  }
+
+  .done {
+    grid-row: 1;
+    grid-column: 2;
+    width: auto;
+    margin: 0 16px 8px 0;
+    padding: 2px 24px;
+  }
+
+  .list {
+    grid-column: 1 / -1;
+    box-sizing: border-box;
+    height: 100%;
+    padding-bottom: var(--safe-bottom);
+    border-bottom: none;
+  }
+}
 </style>
