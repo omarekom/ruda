@@ -154,6 +154,7 @@ export class Game {
       },
       canPlaceAt: (x, y, block) =>
         !this.simulation.blocks.get(x, y) && !this.simulation.check({ kind: 'place', x, y, block }),
+      isWireAt: (x, y) => this.simulation.blocks.get(x, y)?.type === 'wire',
       openTemplateAt: (x, y) => this.openTemplateAt(x, y),
       destroyAt: (sx, sy) => this.destroyAt(sx, sy),
       editLabelAt: (sx, sy) => this.requestLabelEdit(sx, sy),

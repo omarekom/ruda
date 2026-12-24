@@ -27,6 +27,7 @@ export interface PointerActions {
   readonly isInteractiveAt: (x: number, y: number) => boolean;
   /** Whether the block could be placed in the cell: it is free and not locked. */
   readonly canPlaceAt: (x: number, y: number, block: Block) => boolean;
+  readonly isWireAt: (x: number, y: number) => boolean;
   /** Breaks whatever is under the screen point (CSS px on the canvas). */
   readonly destroyAt: (sx: number, sy: number) => void;
   /**
@@ -167,7 +168,8 @@ export class PointerInput {
     const { x, y } = this.placing;
     if (cell[0] === x && cell[1] === y) return undefined;
     const block = heldBlock(this.hotbar);
-    return lineCells([x, y], cell, (cx, cy) => this.actions.canPlaceAt(cx, cy, block));
+    const canPlace = (cx: number, cy: number): boolean => this.actions.canPlaceAt(cx, cy, block);
+    return lineCells([x, y], cell, canPlace, this.actions.isWireAt);
   }
 
   /** How far the hold has come (0–1) and where, once it has lasted long enough to show. */

@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { lineCells, lineCommand } from '../src/game/wireLine';
 
 const free = (): boolean => true;
+const noWire = (): boolean => false;
+const wireAt =
+  (wx: number, wy: number) =>
+  (x: number, y: number): boolean =>
+    x === wx && y === wy;
 const takenAt =
   (...taken: [number, number][]) =>
   (x: number, y: number): boolean =>
@@ -10,13 +15,13 @@ const takenAt =
 
 describe('wire lines', () => {
   it('runs along the axis the drag went further on', () => {
-    expect(lineCells([0, 0], [3, 1], free)).toEqual([
+    expect(lineCells([0, 0], [3, 1], free, noWire)).toEqual([
       [0, 0],
       [1, 0],
       [2, 0],
       [3, 0],
     ]);
-    expect(lineCells([0, 0], [-1, -2], free)).toEqual([
+    expect(lineCells([0, 0], [-1, -2], free, noWire)).toEqual([
       [0, 0],
       [0, -1],
       [0, -2],
@@ -24,7 +29,7 @@ describe('wire lines', () => {
   });
 
   it('is horizontal on a tie', () => {
-    expect(lineCells([0, 0], [2, 2], free)).toEqual([
+    expect(lineCells([0, 0], [2, 2], free, noWire)).toEqual([
       [0, 0],
       [1, 0],
       [2, 0],
@@ -32,24 +37,28 @@ describe('wire lines', () => {
   });
 
   it('stops before the first cell that cannot take the wire', () => {
-    expect(lineCells([0, 0], [5, 0], takenAt([3, 0]))).toEqual([
+    expect(lineCells([0, 0], [5, 0], takenAt([3, 0]), noWire)).toEqual([
       [0, 0],
       [1, 0],
       [2, 0],
     ]);
   });
 
-  it('starts on from a taken cell', () => {
-    expect(lineCells([0, 0], [2, 0], takenAt([0, 0]))).toEqual([
+  it('draws on from a wire already there', () => {
+    expect(lineCells([0, 0], [2, 0], takenAt([0, 0]), wireAt(0, 0))).toEqual([
       [1, 0],
       [2, 0],
     ]);
   });
 
+  it('draws nothing from a cell taken by another block', () => {
+    expect(lineCells([0, 0], [2, 0], takenAt([0, 0]), noWire)).toEqual([]);
+  });
+
   it('lays the whole line as one paste', () => {
     const wire = createBlock('wire');
     const simulation = new Simulation();
-    const command = lineCommand(lineCells([2, 1], [-1, 1], free), wire);
+    const command = lineCommand(lineCells([2, 1], [-1, 1], free, noWire), wire);
     expect(command).toMatchObject({ kind: 'paste', x: -1, y: 1 });
     expect(command && simulation.execute(command)).toBe(true);
     const types = [-1, 0, 1, 2, 3].map((x) => simulation.blocks.get(x, 1)?.type);
