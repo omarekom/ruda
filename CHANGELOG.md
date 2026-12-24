@@ -5,6 +5,13 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 ## Unreleased
 
 - New icons: the favicon is the power block as it looks in the game, and on a home screen it leans a little on the light stone floor, so it looks right where tablets and Android round or crop the icon.
+- Phones and tablets: an Install button on the start screen puts Ruda on the home screen; on an iPhone or iPad it shows the steps (Share, then Add to Home Screen). After a save, Ruda asks the browser to keep the worlds for good.
+- Buttons and slots show they were pressed, also on touch screens.
+- The browser's bars take the floor's colour, light by day and dark at night.
+- The browser tab names the open world, with a dot while it has unsaved changes.
+- A yellow dot on the version label until the new version's changelog is opened.
+- Phones: the drawer stays out while a paste or module is in hand, so the paste no longer jumps.
+- Narrow phones: the start screen's tagline wraps centred and stays on the screen.
 
 ## 1.4.2 (2026-12-24)
 
