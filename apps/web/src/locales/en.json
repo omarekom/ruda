@@ -496,6 +496,8 @@
     "place": "Place",
     "showTemplate": "Show template",
     "showUses": "Show uses",
+    "templateShort": "Template",
+    "usesShort": "Copies",
     "noUses": "Not used yet: there are no copies to show",
     "description": "Description",
     "describe": "What it does, its inputs and outputs…",

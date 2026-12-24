@@ -414,7 +414,7 @@ onBeforeUnmount(() => {
             {{ t('modules.place') }}
           </button>
           <button type="button" class="blocky-button" @click="showTemplate(selected.id)">
-            {{ t('modules.showTemplate') }}
+            {{ t(phoneUi ? 'modules.templateShort' : 'modules.showTemplate') }}
           </button>
           <span class="tip-above" :data-tip="selected.uses > 0 ? undefined : t('modules.noUses')">
             <button
@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
               :disabled="selected.uses === 0"
               @click="showUses(selected.id)"
             >
-              {{ t('modules.showUses') }}
+              {{ t(phoneUi ? 'modules.usesShort' : 'modules.showUses') }}
             </button>
           </span>
           <span
