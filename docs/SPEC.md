@@ -96,6 +96,10 @@ Start screen
 - In the middle the blocky **RUDA** logo and two buttons: **Play** (continues the last world, or creates a new one if there is none) and **Worlds…**. Controls are in the game's pause menu only. Nothing is focused when the screen opens; Tab (or an arrow) focuses Play first, then Tab goes on through Worlds… to the mute button and the light/dark switch, and the arrows reach them too.
 - Bottom left, a faint **About** button opens a dialog: what Ruda is (a 2D simulator inspired by Minecraft's redstone, not a copy), that it is independent of Mojang and Microsoft, the contact e-mail, the GitHub repository and a download of this version's source as a `.zip`, laid out in a small table, and a note that the game was programmed with the help of Claude (`ruda_vN.N.zip`, made from the last commit by `pnpm build`).
 - Next to the About button a faint version label (e.g. `1.0`) opens a changelog dialog: a short list of changes for every minor version, newest first, each headed by its number and informal name (`1.1 – Text update`; 1.0 has just its number), with a large icon for its main feature on the right that the text flows around (1.0 the power block, 1.1 a speech bubble, 1.2 a loudspeaker, 1.3 a chip). It opens at the newest version; only the list scrolls, with Done always in view below it. Until the player opens the changelog of the current minor version (on a first visit too), a small yellow square on the version label's corner says there is something new; it is remembered per browser. Patch releases are listed only in `CHANGELOG.md`. Versioning and the release checklist are in [UPDATE_GUIDE.md](UPDATE_GUIDE.md).
+- Bottom right, on a phone or tablet where Ruda is not yet opened from the home screen, a yellow **Install** button (with a download arrow) puts it there:
+  - on an iPhone or iPad it opens a dialog with the steps (1. Tap Share, with the Share button's picture; 2. Choose Add to Home Screen, further down the list, with its picture; 3. Open Ruda from the Home Screen) and why: it then opens like an app on the whole screen, and the worlds are safer, as a browser may delete a website's saved data after a week without a visit, but not an app's;
+  - where the browser offers to install the page (Chrome, Edge, Samsung Internet on Android) it opens the browser's own prompt, and the browser's own install bar is not shown; where it offers nothing (Firefox), there is no button.
+- After a world is saved, Ruda asks the browser to keep its data for good (persistent storage), so worlds are not cleared when space runs short; Chrome and Safari decide by themselves, Firefox asks the player.
 - A link to the library (`#library`, `#admin`) opens it instead; nothing in the game links there for now.
 
 The game
@@ -217,7 +221,7 @@ The interface
 Full screen
 
 - On a phone, opening a world (Play, a world in Worlds) puts the page on the whole screen, without the browser's bars, where the browser can do that. Leaving it (the system's back) is the player's choice; the pause menu's Full screen brings it back, and Leave full screen leaves it. Tablets have the same button but do not enter the full screen by themselves; a mouse and a keyboard have none (F11 does it).
-- Safari on the iPhone cannot put a page on the whole screen: there Full screen says to add Ruda to the Home Screen (Share, then Add to Home Screen) and to open it from there. Ruda has a web app manifest, so added to the home screen of any phone it opens as an app on the whole screen, and the menu then has no Full screen button.
+- Safari on the iPhone cannot put a page on the whole screen: there Full screen opens the Home Screen steps (see Install below). Ruda has a web app manifest, so added to the home screen of any phone it opens as an app on the whole screen, and the menu then has no Full screen button.
 
 ## Debug mode
 

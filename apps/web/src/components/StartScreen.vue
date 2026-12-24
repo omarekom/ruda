@@ -3,13 +3,16 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { focusHoveredButton, isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
+import { installWay, promptInstall } from '../install';
 import { readPreferences, writePreference } from '../preferences';
 import { lightRing } from '../start/lightRing';
 import { theme, worldSkin } from '../theme';
 import { APP_VERSION, CHANGELOG_VERSION } from '../version';
 import AboutDialog from './AboutDialog.vue';
 import ChangelogDialog from './ChangelogDialog.vue';
+import InstallDialog from './InstallDialog.vue';
 import LiveWorld from './LiveWorld.vue';
+import PixelIcon from './PixelIcon.vue';
 import SoundToggle from './SoundToggle.vue';
 import ThemeToggle from './ThemeToggle.vue';
 
@@ -29,6 +32,14 @@ const showChangelog = ref(false);
 /** Until the player opens this version's changelog, a dot on the version label says it is new. */
 const changelogSeen = ref(readPreferences().changelogSeen === CHANGELOG_VERSION);
 
+const showInstall = ref(false);
+
+/** The browser's own prompt where it offers one, else the steps for Apple's Home Screen. */
+function install(): void {
+  if (installWay.value === 'prompt') promptInstall();
+  else showInstall.value = true;
+}
+
 function openChangelog(): void {
   showChangelog.value = true;
   changelogSeen.value = true;
@@ -37,10 +48,12 @@ function openChangelog(): void {
 const screen = useTemplateRef<HTMLElement>('screen');
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (showAbout.value || showChangelog.value || !isArrowKey(event.key)) return;
+  if (showAbout.value || showChangelog.value || showInstall.value || !isArrowKey(event.key)) {
+    return;
+  }
   event.preventDefault();
   const buttons = screen.value?.querySelectorAll<HTMLElement>(
-    '.buttons button, .corner button, .bottom-left button',
+    '.buttons button, .corner button, .bottom-left button, .bottom-right button',
   );
   moveFocus([...(buttons ?? [])], event.key);
 }
@@ -80,7 +93,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
         <span v-if="!changelogSeen" class="new-dot" />
       </button>
     </div>
+    <div v-if="installWay" class="bottom-right">
+      <button type="button" class="slot-button install-button" @click="install">
+        <PixelIcon name="download" />
+        {{ t('install.open') }}
+      </button>
+    </div>
     <AboutDialog v-if="showAbout" @done="showAbout = false" />
+    <InstallDialog v-if="showInstall" @done="showInstall = false" />
     <ChangelogDialog v-if="showChangelog" @done="showChangelog = false" />
   </main>
 </template>
@@ -117,6 +137,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   gap: 8px;
 }
 
+.bottom-right {
+  position: absolute;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(14px + var(--safe-bottom));
+  display: flex;
+}
+
 .slot-button {
   position: relative;
   align-self: stretch;
@@ -137,6 +164,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
 .slot-button:active {
   background: rgba(20, 20, 24, 0.9);
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+.install-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffe14d;
+}
+
+.install-button .pixel-icon {
+  font-size: 18px;
 }
 
 /* A square pixel on the label's corner, in the tagline's yellow. */

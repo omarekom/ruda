@@ -16,6 +16,15 @@
     "download": "Download (zip)",
     "done": "Done"
   },
+  "install": {
+    "open": "Install",
+    "title": "Add Ruda to your Home Screen",
+    "share": "Tap Share",
+    "add": "Choose Add to Home Screen, further down the list",
+    "launch": "Open Ruda from the Home Screen",
+    "why": "Ruda then opens like an app, on the whole screen, and your worlds are safer: a browser may delete a website's saved data after a week without a visit, but not an app's.",
+    "done": "Done"
+  },
   "changelog": {
     "open": "Changelog",
     "openNew": "Changelog: what's new in this version",
@@ -103,9 +112,6 @@
       "fitAll": "Show whole world",
       "fullscreenOn": "Full screen",
       "fullscreenOff": "Leave full screen"
-    },
-    "fullscreen": {
-      "addToHomeScreen": "For the whole screen, add Ruda to the Home Screen (Share, then Add to Home Screen) and open it from there"
     },
     "controls": {
       "title": "Controls",

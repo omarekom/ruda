@@ -22,12 +22,14 @@ import { useKeyHelp, type KeyRow, type KeySection } from '../input/keyHelp';
 import { primeKeyboard } from '../input/keyboardPrime';
 import { touchUi } from '../input/touchUi';
 import { enterFullscreen, exitFullscreen, fullscreen, fullscreenAvailable } from '../fullscreen';
+import { keepWorldsStored } from '../install';
 import { NEW_WORLD_CELL_SIZE, type Insets } from '../renderer/camera';
 import type { WorldStore } from '../storage/worldStore';
 import { worldSkin } from '../theme';
 import ConfirmDialog from './ConfirmDialog.vue';
 import DebugHud from './DebugHud.vue';
 import GameHud from './GameHud.vue';
+import InstallDialog from './InstallDialog.vue';
 import LabelEditor from './LabelEditor.vue';
 import ModulesPanel from './ModulesPanel.vue';
 
@@ -147,6 +149,8 @@ const saving = ref(false);
 const notice = ref<Notice>();
 /** Whether the player is asked about unsaved changes before leaving for the start screen. */
 const leaving = ref(false);
+/** The steps to add Ruda to the Home Screen, where that is the only way to the whole screen. */
+const showInstall = ref(false);
 const menuOpen = ref(false);
 const modulesOpen = ref(false);
 /** The module last chosen in the modules panel, chosen again when it opens. */
@@ -242,9 +246,9 @@ function toggleLabelTool(): void {
   if (hotbar.labelArmed) showNotice('game.label.tapToWrite');
 }
 
-/** Where the browser cannot show the page on the whole screen, it says how to get there. */
+/** Where the browser cannot show the page on the whole screen, it shows how to get there. */
 function toggleFullscreen(): void {
-  if (!fullscreenAvailable) showNotice('game.fullscreen.addToHomeScreen');
+  if (!fullscreenAvailable) showInstall.value = true;
   else if (fullscreen.value) exitFullscreen();
   else enterFullscreen();
 }
@@ -314,8 +318,10 @@ async function save(): Promise<boolean> {
   } finally {
     saving.value = false;
   }
-  if (ok) showNotice('game.saved');
-  else showNotice('game.saveFailed', { warning: true });
+  if (ok) {
+    showNotice('game.saved');
+    keepWorldsStored();
+  } else showNotice('game.saveFailed', { warning: true });
   return ok;
 }
 
@@ -485,6 +491,7 @@ onBeforeUnmount(() => {
       cancel="cancel"
       @choose="onLeaveChoice"
     />
+    <InstallDialog v-if="showInstall" @done="showInstall = false" />
   </div>
 </template>
 
