@@ -172,9 +172,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
     0 0 60px rgba(255, 59, 47, 0.35);
 }
 
+/*
+ * Pushed right towards the logo's corner, but by no more than half the menu's width, so on a
+ * narrow screen it wraps into a centred block instead of running off the right edge.
+ */
 .tagline {
-  margin: calc(var(--logo-size) * -0.28) 0 0 calc(var(--logo-size) * 3);
+  margin: calc(var(--logo-size) * -0.28) 0 0 min(var(--logo-size) * 3, 50%);
   color: #ffe14d;
+  text-align: center;
+  text-wrap: balance;
   font: 26px var(--font-retro);
   text-shadow: 2px 2px #3b2a00;
   transform: rotate(-12deg);
