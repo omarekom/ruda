@@ -31,13 +31,14 @@ interface Action {
 /** How many actions fit side by side on a phone; more wrap into a second row. */
 const PHONE_COLUMNS = 4;
 
+/** Keys are written short (^C for Ctrl+C, as terminals do), so the slots stay narrow. */
 const SELECTION_COMMANDS: readonly [AreaCommandName, IconName, string][] = [
-  ['copy', 'copy', 'Ctrl+C'],
-  ['cut', 'cut', 'Ctrl+X'],
-  ['paste', 'paste', 'Ctrl+V'],
+  ['copy', 'copy', '^C'],
+  ['cut', 'cut', '^X'],
+  ['paste', 'paste', '^V'],
   ['rotate', 'rotate', 'R'],
   ['module', 'module', 'M'],
-  ['delete', 'delete', 'delete'],
+  ['delete', 'delete', 'deleteShort'],
 ];
 
 /**

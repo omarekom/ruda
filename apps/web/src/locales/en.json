@@ -171,6 +171,7 @@
         "arrows": "Arrows",
         "space": "Space",
         "delete": "Delete",
+        "deleteShort": "Del",
         "shiftDrag": "Shift + left drag",
         "doubleClick": "Double click",
         "tap": "Tap",

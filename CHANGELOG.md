@@ -5,6 +5,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 ## 1.4.1 (unreleased)
 
 - Sounds are rendered once when audio starts and then only played back, so they cost less and are no longer cut short or lost in Firefox.
+- The action bar writes its keys short: ^C, ^X, ^V, Del.
 
 ## 1.4 – Touch update (2026-12-23)
 
