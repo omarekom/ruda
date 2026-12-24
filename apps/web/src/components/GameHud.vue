@@ -518,6 +518,10 @@ watch(
   inset: 0;
   pointer-events: none;
   font-family: var(--font-retro);
+  /* A double tap on the world must not select the hidden block name or the hotbar's text. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .hud.tools-hidden {

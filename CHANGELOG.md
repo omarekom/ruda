@@ -11,6 +11,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 - Phones: the hotbar drawer and the folded strip's ear have no border along the screen's edge, so their dark background seems to go on past it.
 - Phones: after turning the phone upright, the hotbar drawer's ear sticks out as far as it should.
 - Touch screens: Cut leaves the emptied area selected, so Paste stays on the action bar.
+- Touch screens: a double tap no longer selects the hotbar's text.
 
 ## 1.4 – Touch update (2026-12-23)
 
