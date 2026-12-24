@@ -14,7 +14,7 @@ import { refusalNotice } from '../game/refusals';
 import { isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
 import { primeKeyboard } from '../input/keyboardPrime';
-import { phoneUi, touchUi } from '../input/touchUi';
+import { phoneUi, sideUi, touchUi } from '../input/touchUi';
 import { drawWorldPreview } from '../renderer/preview';
 import type { Skin } from '../renderer/skins/skin';
 import PixelIcon from './PixelIcon.vue';
@@ -234,9 +234,11 @@ async function drawDetail(): Promise<void> {
   }
 }
 
-// The preview takes its size from the page, so it is drawn once it is shown.
+// The preview takes its size from the page, so it is drawn once it is shown, and again when the
+// page changes its size (a phone turned).
 watch(selectedId, drawDetail);
 watch(step, drawDetail);
+let previewObserver: ResizeObserver | undefined;
 
 function cards(): HTMLElement[] {
   return [...(panel.value?.querySelectorAll<HTMLElement>('.card') ?? [])];
@@ -304,9 +306,14 @@ onMounted(async () => {
   if (detailPreview.value && selectedId.value !== undefined) {
     drawPreview(detailPreview.value, selectedId.value);
   }
+  previewObserver = new ResizeObserver(() => void drawDetail());
+  if (detailPreview.value) previewObserver.observe(detailPreview.value);
   (selectedCard() ?? focusables()[0])?.focus();
 });
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeyDown);
+  previewObserver?.disconnect();
+});
 </script>
 
 <template>
@@ -314,7 +321,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
     <section
       ref="panel"
       class="panel"
-      :class="{ phone: phoneUi, detailed: step === 'detail' }"
+      :class="{ phone: phoneUi, side: sideUi, detailed: step === 'detail' }"
       role="dialog"
       :aria-label="t('modules.title')"
     >
@@ -817,6 +824,77 @@ footer .done {
   color: #aaa;
   font-size: 18px;
   text-align: center;
+}
+
+/*
+ * On a phone on its side the module stands beside its preview, which takes the whole height, as
+ * modules tend to be square; the name, the description and the actions are in the other half.
+ */
+.panel.side.detailed {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  column-gap: 18px;
+}
+
+.side.detailed .body,
+.side.detailed .detail {
+  display: contents;
+}
+
+.side.detailed .phone-head {
+  grid-column: 1 / -1;
+}
+
+.side.detailed .large {
+  grid-row: 2 / -1;
+  grid-column: 1;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+
+.side.detailed .title {
+  grid-row: 2;
+  margin-top: 0;
+}
+
+.side.detailed .name-error {
+  grid-row: 3;
+}
+
+.side.detailed .meta {
+  grid-row: 4;
+}
+
+.side.detailed .description {
+  grid-row: 5;
+  min-height: 0;
+  font-size: 18px;
+}
+
+.side.detailed textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+
+.side.detailed :is(.title, .name-error, .meta, .description, footer) {
+  grid-column: 2;
+}
+
+.side.detailed footer {
+  grid-row: 6;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.side footer .blocky-button {
+  padding: 4px 2px;
+  font-size: 20px;
+}
+
+.side .reason {
+  font-size: 16px;
 }
 
 /* One column on a narrow screen: the list and the chosen module scroll together. */

@@ -2,6 +2,10 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## Unreleased
+
+- Phones on their side: the modules panel shows a module beside its large preview, with smaller buttons.
+
 ## 1.4.1 (2026-12-24)
 
 - Sounds are rendered once when audio starts and then only played back, so they cost less and are no longer cut short or lost in Firefox.
