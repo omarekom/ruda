@@ -19,6 +19,7 @@ import type { Insets } from '../renderer/camera';
 import { workshopSkin } from '../renderer/skins/workshop';
 import ActionBar from './ActionBar.vue';
 import BlockIcon from './BlockIcon.vue';
+import DrawerEar from './DrawerEar.vue';
 import GameControls from './GameControls.vue';
 import GameHotbar from './GameHotbar.vue';
 import PixelIcon from './PixelIcon.vue';
@@ -403,7 +404,8 @@ watch(drawerLocked, (locked) => {
       {{ nameText }}
     </p>
     <!-- While an area is selected or something is in hand, the hotbar slides down out of view
-         and the action bar, with only what can be done now, settles in its place from above. -->
+         and the action bar, with only what can be done now, settles in its place from above.
+         On a phone the bar in view goes down into the edge and the other comes up out of it. -->
     <div
       ref="dock"
       class="dock"
@@ -411,7 +413,6 @@ watch(drawerLocked, (locked) => {
         drawer: phoneUi,
         closed: phoneUi && !drawerOpen,
         dragged: dragOffset !== undefined,
-        locked: drawerLocked,
       }"
       :style="{
         '--bar-size': `${barSize}px`,
@@ -421,49 +422,55 @@ watch(drawerLocked, (locked) => {
       @click.capture="drag.click"
       @transitionend.self="reportLayout"
     >
-      <button
-        v-if="phoneUi"
-        type="button"
-        class="ear blocky-panel"
-        :aria-label="t(drawerOpen ? 'hotbar.hide' : 'hotbar.show')"
-        :aria-expanded="drawerOpen"
-        :disabled="drawerLocked"
-        @click="drawerOpen = !drawerOpen"
-      >
-        <span class="grip" />
-        <!-- What is in hand slides out of the ear as the drawer closes, and back in. -->
-        <span class="held">
-          <span class="held-inner">
-            <PixelIcon v-if="actionBarShown(hotbar)" class="ear-icon" name="select" />
-            <BlockIcon
-              v-else
-              :block="hotbarIcon(selectedType(hotbar), hotbar.facing)"
-              :skin="workshopSkin"
-              :size="26"
-            />
-          </span>
-        </span>
-      </button>
-      <GameHotbar
-        ref="hotbarBar"
+      <!-- On a phone each bar has an ear of its own, which comes and goes with it. -->
+      <div
         class="docked"
         :class="{ away: actionBarShown(hotbar) }"
-        :state="hotbar"
         :inert="actionBarShown(hotbar)"
         :aria-hidden="actionBarShown(hotbar)"
-        @select="(index) => emit('slot', index)"
-        @select-area="emit('selectArea')"
-      />
-      <ActionBar
-        ref="actionBar"
+      >
+        <DrawerEar
+          v-if="phoneUi"
+          :open="drawerOpen"
+          :locked="drawerLocked"
+          @toggle="drawerOpen = !drawerOpen"
+        >
+          <BlockIcon
+            :block="hotbarIcon(selectedType(hotbar), hotbar.facing)"
+            :skin="workshopSkin"
+            :size="26"
+          />
+        </DrawerEar>
+        <GameHotbar
+          ref="hotbarBar"
+          class="docked-bar"
+          :state="hotbar"
+          @select="(index) => emit('slot', index)"
+          @select-area="emit('selectArea')"
+        />
+      </div>
+      <div
         class="docked action-bar"
         :class="{ away: !actionBarShown(hotbar) }"
-        :state="hotbar"
         :inert="!actionBarShown(hotbar)"
         :aria-hidden="!actionBarShown(hotbar)"
-        @command="(command) => emit('command', command)"
-        @cancel="emit('cancel')"
-      />
+      >
+        <DrawerEar
+          v-if="phoneUi"
+          :open="drawerOpen"
+          :locked="drawerLocked"
+          @toggle="drawerOpen = !drawerOpen"
+        >
+          <PixelIcon class="ear-icon" name="select" />
+        </DrawerEar>
+        <ActionBar
+          ref="actionBar"
+          class="docked-bar"
+          :state="hotbar"
+          @command="(command) => emit('command', command)"
+          @cancel="emit('cancel')"
+        />
+      </div>
     </div>
 
     <div v-if="overlay === 'menu'" class="shade">
@@ -520,6 +527,9 @@ watch(drawerLocked, (locked) => {
 .hud {
   /* How the drawers slide: the hotbar's and, on a phone, the strip of buttons. */
   --strip-motion: 0.38s cubic-bezier(0.45, 0, 0.15, 1);
+  /* On a phone the bars swap in two steps: one goes away, then the other comes. */
+  --bar-out: 0.16s;
+  --bar-in: 0.24s;
   /* The phone's strip of buttons: a button with padding on both sides, and a border. */
   --strip-depth: calc(46px + 2 * 8px + 3px);
   --top-strip-height: calc(var(--strip-depth) + var(--safe-top));
@@ -719,6 +729,7 @@ watch(drawerLocked, (locked) => {
  * each other. Above its place the action bar would hang over the world, so it fades there.
  */
 .docked {
+  position: relative;
   transition: transform var(--strip-motion);
 }
 
@@ -767,7 +778,7 @@ watch(drawerLocked, (locked) => {
  * The bars lie on the screen's edge with no border there, so their dark background seems to go
  * on past it, under the home indicator.
  */
-.drawer .docked {
+.drawer .docked-bar {
   padding-bottom: calc(4px + var(--safe-bottom));
   border-bottom: none;
   box-shadow:
@@ -786,7 +797,7 @@ watch(drawerLocked, (locked) => {
   transform: translate(calc(-1 * var(--drawer-offset)), -50%);
 }
 
-.side .drawer .docked {
+.side .drawer .docked-bar {
   padding-bottom: 4px;
   padding-left: calc(4px + var(--safe-left));
   border-bottom: 3px solid #000;
@@ -812,6 +823,35 @@ watch(drawerLocked, (locked) => {
   transform: translateX(var(--strip-shift));
 }
 
+/*
+ * On a phone the bars are a large part of the screen, and one coming from over the world would
+ * cross much of it. So the bar in view goes down into the edge, its ear with it, and only then
+ * the other comes up out of the edge, never over the world.
+ */
+.drawer .docked {
+  /* Past the bar's edge by more than its ear sticks out. */
+  --away: calc(100% + 40px);
+
+  transition: transform var(--bar-in) cubic-bezier(0.2, 0.8, 0.3, 1) var(--bar-out);
+}
+
+.drawer .docked.away {
+  opacity: 1;
+  transform: translateY(var(--away));
+  transition: transform var(--bar-out) cubic-bezier(0.55, 0, 0.8, 0.2);
+}
+
+.side .drawer .docked.away {
+  transform: translateX(calc(-1 * var(--away)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer .docked,
+  .drawer .docked.away {
+    transition: none;
+  }
+}
+
 /* The arrowheads on the held block's frame poke out of the bar; folded, they would show. */
 .dock.closed :deep(.turn-head) {
   visibility: hidden;
@@ -823,131 +863,13 @@ watch(drawerLocked, (locked) => {
   transition: none;
 }
 
-/*
- * It rides on whichever bar is in view, which may be smaller than the hotbar. As the top strip's
- * ear, it grows on the screen's side as the drawer slides past the home indicator, so that
- * folded it fills the indicator's band and its grip is clear above it.
- */
-.ear {
-  --ear-growth: max(0px, var(--drawer-offset) - var(--bar-size) + 3px + var(--safe-bottom));
-
-  position: absolute;
-  bottom: calc(var(--bar-size) - 3px);
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  min-width: 64px;
-  padding: 5px 10px calc(6px + var(--ear-growth));
-  border-bottom: none;
-  border-radius: 0;
-  box-shadow:
-    inset 2px 0 #555,
-    inset -2px 0 #555,
-    inset 0 2px #555;
-  translate: -50% 0;
-  cursor: pointer;
-  transition:
-    bottom var(--strip-motion),
-    padding var(--strip-motion),
-    opacity var(--strip-motion);
-}
-
-/* Nothing to grab while the drawer cannot be put away. */
-.dock.locked .ear {
-  opacity: 0;
-}
-
-.side .ear {
-  top: 50%;
-  bottom: auto;
-  --ear-growth: max(0px, var(--drawer-offset) - var(--bar-size) + 3px + var(--safe-left));
-
-  left: calc(var(--bar-size) - 3px);
-  grid-auto-flow: column;
-  align-items: center;
-  /* Its own width: the drawer it hangs on leaves it no room. */
-  width: max-content;
-  min-width: 0;
-  min-height: 64px;
-  padding: 10px 6px 10px calc(5px + var(--ear-growth));
-  border-bottom: 3px solid #000;
-  border-left: none;
-  box-shadow:
-    inset -2px 0 #555,
-    inset 0 2px #555,
-    inset 0 -2px #555;
-  translate: 0 -50%;
-  transition:
-    left var(--strip-motion),
-    padding var(--strip-motion),
-    opacity var(--strip-motion);
-}
-
-/* Lines across the way it slides, as on a handle to be grabbed. */
-.grip {
-  width: 28px;
-  height: 4px;
-  background: #8a8b92;
-  box-shadow: 0 2px 0 #000;
-}
-
-.side .grip {
-  width: 4px;
-  height: 28px;
-  box-shadow: 2px 0 0 #000;
-}
-
-.held {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows var(--strip-motion),
-    grid-template-columns var(--strip-motion),
-    opacity var(--strip-motion);
-}
-
-.closed .held {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.side .held {
-  grid-template-rows: none;
-  grid-template-columns: 0fr;
-}
-
-.side .closed .held {
-  grid-template-columns: 1fr;
-}
-
-.held-inner {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* A margin, not the container's padding, so the folded ear keeps no gap beside its grip. */
-.held-inner > * {
-  margin-top: 4px;
-}
-
-.side .held-inner > * {
-  margin-top: 0;
-  margin-left: 6px;
-}
-
 .ear-icon {
   color: #9fc4ff;
   font-size: 26px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .held,
-  .dock.drawer,
-  .side .ear {
+  .dock.drawer {
     transition: none;
   }
 }
