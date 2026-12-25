@@ -14,6 +14,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 - Narrow phones: the start screen's tagline wraps centred and stays on the screen.
 - Phones and tablets: dialogs and lists that scroll show a thin bar at their edge while there is more to see, so they no longer hide what is below.
 - Phones: the Select slot stays inside the hotbar's frame.
+- Phones on their side: the pause menu no longer scrolls a few pixels when all of it is in view.
 - Phones on their side: Worlds runs to the screen's bottom edge, its last row scrolling clear of the home indicator.
 - A new picture where a link to Ruda is shared: a small circuit from the game at night under the logo, which also survives a square crop.
 

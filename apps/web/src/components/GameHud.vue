@@ -1057,8 +1057,13 @@ watch(drawerLocked, (locked) => {
   text-align: center;
 }
 
+/*
+ * On its side the margin above and below is small: with the home indicator's band, the usual one
+ * would leave a phone as low as an iPhone mini scrolling a few pixels with every button in view.
+ */
 .side .menu {
   gap: 8px;
+  padding: 8px 0;
 }
 
 .side .menu h1 {
