@@ -12,6 +12,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 - A yellow dot on the version label until the new version's changelog is opened.
 - Phones: the drawer stays out while a paste or module is in hand, so the paste no longer jumps.
 - Narrow phones: the start screen's tagline wraps centred and stays on the screen.
+- Phones and tablets: whatever scrolls shows a thin bar at its edge while there is more to see, so dialogs and lists no longer hide what is below.
 - A new picture where a link to Ruda is shared: a small circuit from the game at night under the logo, which also survives a square crop.
 
 ## 1.4.2 (2026-12-24)

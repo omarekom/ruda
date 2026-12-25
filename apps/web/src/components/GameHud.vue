@@ -467,7 +467,7 @@ watch(drawerLocked, (locked) => {
       />
     </div>
 
-    <div v-if="overlay === 'menu'" v-scroll-cue="{ cut: false, edge: 'content' }" class="shade">
+    <div v-if="overlay === 'menu'" v-scroll-cue="{ edge: 'content' }" class="shade">
       <div
         ref="menu"
         class="menu"
