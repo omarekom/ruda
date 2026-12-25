@@ -2,7 +2,7 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
-## Unreleased
+## 1.4.3 (2026-12-25)
 
 - New icons: the favicon is the power block as it looks in the game, and on a home screen it leans a little on the light stone floor, so it looks right where tablets and Android round or crop the icon.
 - Phones and tablets: an Install button on the start screen puts Ruda on the home screen; on an iPhone or iPad it shows the steps (Share, then Add to Home Screen). After a save, Ruda asks the browser to keep the worlds for good.
