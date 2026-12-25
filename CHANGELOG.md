@@ -5,6 +5,7 @@ Every release of Ruda, patch releases included. The changelog inside the game (o
 ## 1.4.4 (2026-12-25)
 
 - Phones: the hotbar and the action bar swap through the drawer's edge: one slides down into it (on its side, into the left edge), then the other comes up out of it, instead of the action bar sliding in over the world.
+- Phones: with the Select slot armed, the folded drawer's ear shows the Select icon, not the block.
 
 ## 1.4.3 (2026-12-25)
 

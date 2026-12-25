@@ -435,7 +435,10 @@ watch(drawerLocked, (locked) => {
           :locked="drawerLocked"
           @toggle="drawerOpen = !drawerOpen"
         >
+          <!-- With the Select slot armed, the next press selects, so it is what is in hand. -->
+          <PixelIcon v-if="hotbar.selectArmed" class="ear-icon" name="select" />
           <BlockIcon
+            v-else
             :block="hotbarIcon(selectedType(hotbar), hotbar.facing)"
             :skin="workshopSkin"
             :size="26"
