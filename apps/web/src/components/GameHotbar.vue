@@ -78,7 +78,8 @@ const { t } = useI18n();
   --slot: min(56px, calc((100vw - 48px) / 6));
 
   display: grid;
-  grid-template-columns: repeat(5, var(--slot)) var(--slot);
+  /* The Select slot's column holds its gap from the blocks too, so it stays inside the panel. */
+  grid-template-columns: repeat(5, var(--slot)) calc(var(--slot) + 6px);
 }
 
 /*
@@ -88,7 +89,7 @@ const { t } = useI18n();
 .slots.side {
   --slot: min(56px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 56px) / 6));
 
-  grid-template-rows: repeat(5, var(--slot)) var(--slot);
+  grid-template-rows: repeat(5, var(--slot)) calc(var(--slot) + 6px);
   grid-template-columns: repeat(2, var(--slot));
   grid-auto-flow: column;
 }
@@ -177,6 +178,7 @@ const { t } = useI18n();
 .phone .select-slot {
   grid-row: 1 / span 2;
   grid-column: 6;
+  width: auto;
   height: auto;
   margin-left: 6px;
 }
@@ -185,7 +187,7 @@ const { t } = useI18n();
   grid-row: 6;
   grid-column: 1 / span 2;
   width: auto;
-  height: var(--slot);
+  height: auto;
   margin: 6px 0 0;
 }
 
