@@ -2,6 +2,10 @@
 
 Every release of Ruda, patch releases included. The changelog inside the game (opened by the version label on the start screen) lists only the minor versions, the ones players notice; see [docs/UPDATE_GUIDE.md](docs/UPDATE_GUIDE.md).
 
+## 1.4.4 (2026-12-25)
+
+- Phones: the hotbar and the action bar swap through the drawer's edge: one slides down into it (on its side, into the left edge), then the other comes up out of it, instead of the action bar sliding in over the world.
+
 ## 1.4.3 (2026-12-25)
 
 - New icons: the favicon is the power block as it looks in the game, and on a home screen it leans a little on the light stone floor, so it looks right where tablets and Android round or crop the icon.
