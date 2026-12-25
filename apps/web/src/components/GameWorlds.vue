@@ -17,6 +17,7 @@ import { isArrowKey, moveFocus } from '../input/focusNavigation';
 import { useKeyHelp, type KeyRow } from '../input/keyHelp';
 import { touchUi } from '../input/touchUi';
 import { formatRelativeTime } from '../relativeTime';
+import { vScrollCue } from '../scrollCue';
 import { downloadRudaFile, RUDA_FILE_ACCEPT } from '../storage/files';
 import { createEmptyWorld, createWorld, renameWorld } from '../storage/worldActions';
 import { lastPlayedAt, type StoredWorld, type WorldStore } from '../storage/worldStore';
@@ -270,7 +271,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
       <input ref="fileInput" type="file" :accept="RUDA_FILE_ACCEPT" hidden @change="importFile" />
     </div>
 
-    <div ref="grid" class="grid blocky-scroll" role="list" :aria-label="t('game.worlds.title')">
+    <div
+      ref="grid"
+      v-scroll-cue
+      class="grid blocky-scroll"
+      role="list"
+      :aria-label="t('game.worlds.title')"
+    >
       <div
         class="card new blocky-panel"
         role="listitem"

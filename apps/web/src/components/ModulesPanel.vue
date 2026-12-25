@@ -17,6 +17,7 @@ import { primeKeyboard } from '../input/keyboardPrime';
 import { phoneUi, sideUi, touchUi } from '../input/touchUi';
 import { drawWorldPreview } from '../renderer/preview';
 import type { Skin } from '../renderer/skins/skin';
+import { vScrollCue } from '../scrollCue';
 import PixelIcon from './PixelIcon.vue';
 
 const KEYS: readonly KeyRow[] = [
@@ -347,8 +348,8 @@ onBeforeUnmount(() => {
         <p>{{ t('modules.empty') }}</p>
         <p class="hint">{{ t(touchUi ? 'modules.howTouch' : 'modules.how') }}</p>
       </div>
-      <div v-else class="body blocky-scroll">
-        <ul v-show="!phoneUi || step === 'list'" class="grid blocky-scroll">
+      <div v-else v-scroll-cue class="body blocky-scroll">
+        <ul v-show="!phoneUi || step === 'list'" v-scroll-cue class="grid blocky-scroll">
           <li v-for="module in modules" :key="module.id">
             <button
               type="button"
@@ -368,7 +369,12 @@ onBeforeUnmount(() => {
           </li>
         </ul>
 
-        <div v-if="selected" v-show="!phoneUi || step === 'detail'" class="detail blocky-scroll">
+        <div
+          v-if="selected"
+          v-show="!phoneUi || step === 'detail'"
+          v-scroll-cue
+          class="detail blocky-scroll"
+        >
           <canvas ref="detailPreview" class="large" />
           <template v-if="nameDraft !== undefined">
             <input

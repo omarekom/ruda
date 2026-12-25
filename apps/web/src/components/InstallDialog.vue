@@ -2,12 +2,14 @@
 import { onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useKeyHelpBlocker } from '../input/keyHelp';
+import { vScrollCue } from '../scrollCue';
 import PixelIcon, { type IconName } from './PixelIcon.vue';
 
 const emit = defineEmits<{ done: [] }>();
 const { t } = useI18n();
 useKeyHelpBlocker();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
+const body = useTemplateRef<HTMLDivElement>('body');
 
 /** The steps on an iPhone or iPad, each with the picture of what to tap where it has one. */
 const STEPS: readonly { readonly key: string; readonly icon?: IconName }[] = [
@@ -19,7 +21,7 @@ const STEPS: readonly { readonly key: string; readonly icon?: IconName }[] = [
 onMounted(() => {
   dialog.value?.showModal();
   // On a low screen the text scrolls; it starts at the title, not at the focused Done button.
-  dialog.value?.scrollTo(0, 0);
+  body.value?.scrollTo(0, 0);
 });
 
 function onCancel(event: Event): void {
@@ -31,25 +33,27 @@ function onCancel(event: Event): void {
 <template>
   <dialog
     ref="dialog"
-    class="install blocky-scroll"
+    class="install"
     :aria-label="t('install.title')"
     @cancel="onCancel"
     @keydown.stop
   >
-    <h1>{{ t('install.title') }}</h1>
-    <ol>
-      <li v-for="(step, index) in STEPS" :key="step.key">
-        <span class="number">{{ index + 1 }}</span>
-        <span>
-          {{ t(step.key) }}
-          <PixelIcon v-if="step.icon" class="icon" :name="step.icon" />
-        </span>
-      </li>
-    </ol>
-    <p class="why">{{ t('install.why') }}</p>
-    <button type="button" class="blocky-button" autofocus @click="emit('done')">
-      {{ t('install.done') }}
-    </button>
+    <div ref="body" v-scroll-cue class="body blocky-scroll">
+      <h1>{{ t('install.title') }}</h1>
+      <ol>
+        <li v-for="(step, index) in STEPS" :key="step.key">
+          <span class="number">{{ index + 1 }}</span>
+          <span>
+            {{ t(step.key) }}
+            <PixelIcon v-if="step.icon" class="icon" :name="step.icon" />
+          </span>
+        </li>
+      </ol>
+      <p class="why">{{ t('install.why') }}</p>
+      <button type="button" class="blocky-button" autofocus @click="emit('done')">
+        {{ t('install.done') }}
+      </button>
+    </div>
   </dialog>
 </template>
 
@@ -58,7 +62,8 @@ function onCancel(event: Event): void {
   box-sizing: border-box;
   width: min(560px, calc(var(--safe-width) - 32px));
   max-height: calc(var(--safe-height) - 32px);
-  padding: 20px 24px;
+  padding: 0;
+  overflow: hidden;
   border: 3px solid #000;
   border-radius: 0;
   background: rgba(20, 20, 24, 0.96);
@@ -66,6 +71,17 @@ function onCancel(event: Event): void {
   color: #fff;
   font: 26px var(--font-retro);
   text-align: left;
+}
+
+/* The steps scroll inside the frame, so the frame can hold the scroll cue beside it. */
+.install[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  min-height: 0;
+  padding: 20px 24px;
 }
 
 .install::backdrop {

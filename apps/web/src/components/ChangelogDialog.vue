@@ -4,6 +4,7 @@ import { onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useKeyHelpBlocker } from '../input/keyHelp';
 import { workshopSkin } from '../renderer/skins/workshop';
+import { vScrollCue } from '../scrollCue';
 import BlockIcon from './BlockIcon.vue';
 import PixelArt, { type PixelArtImage } from './PixelArt.vue';
 
@@ -172,7 +173,7 @@ function onCancel(event: Event): void {
     @keydown.stop
   >
     <h1>{{ t('changelog.title') }}</h1>
-    <div class="versions blocky-scroll">
+    <div v-scroll-cue class="versions blocky-scroll">
       <section v-for="version in versions" :key="version.key">
         <template v-if="version.icon">
           <BlockIcon

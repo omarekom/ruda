@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { keyHelpSections, keyLabel } from '../input/keyHelp';
 import { scrollByKey } from '../input/scrollKeys';
+import { vScrollCue } from '../scrollCue';
 
 const { t } = useI18n();
 const open = ref(false);
@@ -53,6 +54,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown, { capture
     <h1>{{ t('keyHelp.title') }}</h1>
     <div
       ref="list"
+      v-scroll-cue
       class="rows blocky-panel blocky-scroll"
       :class="{ sectioned: keyHelpSections.length > 1 }"
     >

@@ -179,3 +179,25 @@
     scrollbar-width: auto;
   }
 }
+
+/*
+ * The thin bar `v-scroll-cue` keeps beside a scroll area on a touch screen, where the browser
+ * shows its own only while the content moves (see scrollCue.ts). Its left edge is placed at the
+ * area's right edge, so it is moved back by its own width.
+ */
+.scroll-cue {
+  position: absolute;
+  z-index: 1;
+  width: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.scroll-cue-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: #9a9a9a;
+}

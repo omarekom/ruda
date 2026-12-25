@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { keyLabel, useKeyHelpBlocker } from '../input/keyHelp';
 import { scrollByKey } from '../input/scrollKeys';
 import { touchUi } from '../input/touchUi';
+import { vScrollCue } from '../scrollCue';
 import PixelIcon, { type IconName } from './PixelIcon.vue';
 
 const emit = defineEmits<{ done: [] }>();
@@ -183,7 +184,7 @@ const sections = touch ? TOUCH_SECTIONS : KEY_SECTIONS;
 <template>
   <div class="controls" :class="{ touch }" role="dialog" :aria-label="t('game.controls.title')">
     <h1>{{ t('game.controls.title') }}</h1>
-    <div ref="list" class="list blocky-scroll">
+    <div ref="list" v-scroll-cue class="list blocky-scroll">
       <section v-for="[section, rows] in sections" :key="section">
         <h2>{{ t(`game.controls.sections.${section}`) }}</h2>
         <div v-for="[action, ...keys] in rows" :key="action" class="row">

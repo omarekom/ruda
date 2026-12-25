@@ -2,12 +2,14 @@
 import { onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useKeyHelpBlocker } from '../input/keyHelp';
+import { vScrollCue } from '../scrollCue';
 import { APP_VERSION } from '../version';
 
 const emit = defineEmits<{ done: [] }>();
 const { t } = useI18n();
 useKeyHelpBlocker();
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
+const body = useTemplateRef<HTMLDivElement>('body');
 
 /** Public contact details and where the source of this version can be found. */
 const CONTACT_EMAIL = 'om@omarek.cz';
@@ -18,7 +20,7 @@ const SOURCE_ARCHIVE = `ruda_v${APP_VERSION}.zip`;
 onMounted(() => {
   dialog.value?.showModal();
   // On a low screen the text scrolls; it starts at the title, not at the focused Done button.
-  dialog.value?.scrollTo(0, 0);
+  body.value?.scrollTo(0, 0);
 });
 
 function onCancel(event: Event): void {
@@ -35,25 +37,27 @@ function onCancel(event: Event): void {
     @cancel="onCancel"
     @keydown.stop
   >
-    <h1>{{ t('app.title') }}</h1>
-    <p>{{ t('about.description') }}</p>
-    <p class="disclaimer">{{ t('about.disclaimer') }}</p>
-    <p class="disclaimer">{{ t('about.madeWithClaude') }}</p>
-    <!-- Side by side, or one above the other where they do not fit. -->
-    <div class="links">
-      <section class="contact">
-        <h2>{{ t('about.contact') }}</h2>
-        <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
-      </section>
-      <section class="source">
-        <h2>{{ t('about.source') }}</h2>
-        <a :href="REPOSITORY_URL" target="_blank" rel="noopener">{{ t('about.repository') }}</a>
-        <a :href="SOURCE_ARCHIVE" download>{{ t('about.download') }}</a>
-      </section>
+    <div ref="body" v-scroll-cue class="body blocky-scroll">
+      <h1>{{ t('app.title') }}</h1>
+      <p>{{ t('about.description') }}</p>
+      <p class="disclaimer">{{ t('about.disclaimer') }}</p>
+      <p class="disclaimer">{{ t('about.madeWithClaude') }}</p>
+      <!-- Side by side, or one above the other where they do not fit. -->
+      <div class="links">
+        <section class="contact">
+          <h2>{{ t('about.contact') }}</h2>
+          <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
+        </section>
+        <section class="source">
+          <h2>{{ t('about.source') }}</h2>
+          <a :href="REPOSITORY_URL" target="_blank" rel="noopener">{{ t('about.repository') }}</a>
+          <a :href="SOURCE_ARCHIVE" download>{{ t('about.download') }}</a>
+        </section>
+      </div>
+      <button type="button" class="blocky-button" autofocus @click="emit('done')">
+        {{ t('about.done') }}
+      </button>
     </div>
-    <button type="button" class="blocky-button" autofocus @click="emit('done')">
-      {{ t('about.done') }}
-    </button>
   </dialog>
 </template>
 
@@ -62,7 +66,8 @@ function onCancel(event: Event): void {
   box-sizing: border-box;
   width: min(640px, calc(var(--safe-width) - 32px));
   max-height: calc(var(--safe-height) - 32px);
-  padding: 22px 26px;
+  padding: 0;
+  overflow: hidden;
   border: 3px solid #000;
   border-radius: 0;
   background: rgba(20, 20, 24, 0.96);
@@ -70,6 +75,17 @@ function onCancel(event: Event): void {
   color: #fff;
   font: 26px var(--font-retro);
   text-align: left;
+}
+
+/* The text scrolls inside the frame, so the frame can hold the scroll cue beside it. */
+.about[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  min-height: 0;
+  padding: 22px 26px;
 }
 
 .about::backdrop {
