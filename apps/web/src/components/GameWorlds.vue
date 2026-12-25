@@ -404,8 +404,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown));
   gap: 14px;
   box-sizing: border-box;
   height: 100%;
-  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right))
-    calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  /* No room at the bottom: the list runs to the screen's edge, its last row clear of the home
+     indicator (see the grid and the last paragraph). */
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) 0
+    calc(16px + var(--safe-left));
   /* The night slabs, large and dimmed: a calm floor under the cards. */
   background:
     linear-gradient(rgba(12, 13, 16, 0.55), rgba(12, 13, 16, 0.55)),
@@ -458,8 +460,12 @@ h1 {
   gap: 16px;
   flex: 1;
   width: min(1100px, 100%);
-  padding: 4px;
+  padding: 4px 4px calc(12px + var(--safe-bottom));
   image-rendering: auto;
+}
+
+.worlds > p:last-of-type {
+  margin-bottom: calc(12px + var(--safe-bottom));
 }
 
 .card {

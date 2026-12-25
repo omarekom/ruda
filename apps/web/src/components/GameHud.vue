@@ -17,7 +17,6 @@ import { phoneUi, sideUi, touchUi } from '../input/touchUi';
 import { readPreferences, writePreference } from '../preferences';
 import type { Insets } from '../renderer/camera';
 import { workshopSkin } from '../renderer/skins/workshop';
-import { vScrollCue } from '../scrollCue';
 import ActionBar from './ActionBar.vue';
 import BlockIcon from './BlockIcon.vue';
 import GameControls from './GameControls.vue';
@@ -467,7 +466,7 @@ watch(drawerLocked, (locked) => {
       />
     </div>
 
-    <div v-if="overlay === 'menu'" v-scroll-cue="{ edge: 'content' }" class="shade">
+    <div v-if="overlay === 'menu'" class="shade">
       <div
         ref="menu"
         class="menu"

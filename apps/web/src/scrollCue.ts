@@ -7,13 +7,8 @@ import { touchUi } from './input/touchUi';
  * edge on a touch screen while it can scroll, showing where in the content the view is.
  *
  * The bar stands beside the area, in its parent, so it does not scroll with the content; an area
- * that is itself the dialog therefore needs a scroll area inside it. With
- * `v-scroll-cue="{ edge: 'content' }"` the bar stands just right of what the area holds, for an
- * area that reaches under something else (the menu under the corner buttons).
+ * that is itself the dialog therefore needs a scroll area inside it.
  */
-export interface ScrollCueOptions {
-  readonly edge?: 'area' | 'content';
-}
 
 /** The bar's gap from the area's edges, in CSS pixels. */
 const BAR_INSET = 3;
@@ -31,10 +26,7 @@ class ScrollCue {
   private readonly madeParentRelative: boolean;
   private frame = 0;
 
-  constructor(
-    private readonly area: HTMLElement,
-    private readonly options: ScrollCueOptions,
-  ) {
+  constructor(private readonly area: HTMLElement) {
     const parent = area.parentElement;
     if (!parent) throw new Error('v-scroll-cue needs an element with a parent');
     this.parent = parent;
@@ -89,23 +81,11 @@ class ScrollCue {
     const originX = frame.left + parent.clientLeft - parent.scrollLeft;
     const originY = frame.top + parent.clientTop - parent.scrollTop;
     const view = area.getBoundingClientRect();
-    const right =
-      this.options.edge === 'content'
-        ? this.contentRight() + BAR_INSET + bar.offsetWidth
-        : view.left + area.clientLeft + area.clientWidth - BAR_INSET;
+    const right = view.left + area.clientLeft + area.clientWidth - BAR_INSET;
     bar.style.top = `${view.top + area.clientTop - originY + BAR_INSET}px`;
     bar.style.left = `${right - originX}px`;
     bar.style.height = `${area.clientHeight - 2 * BAR_INSET}px`;
     this.placeThumb();
-  }
-
-  /** The right edge of what the area holds, in the viewport. */
-  private contentRight(): number {
-    let right = -Infinity;
-    for (const child of this.area.children) {
-      right = Math.max(right, child.getBoundingClientRect().right);
-    }
-    return right;
   }
 
   private placeThumb(): void {
@@ -122,9 +102,9 @@ class ScrollCue {
 
 const cues = new WeakMap<HTMLElement, ScrollCue>();
 
-export const vScrollCue: Directive<HTMLElement, ScrollCueOptions | undefined> = {
-  mounted(element, { value }) {
-    cues.set(element, new ScrollCue(element, value ?? {}));
+export const vScrollCue: Directive<HTMLElement> = {
+  mounted(element) {
+    cues.set(element, new ScrollCue(element));
   },
   unmounted(element) {
     cues.get(element)?.dispose();
